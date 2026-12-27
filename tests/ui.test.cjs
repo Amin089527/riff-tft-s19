@@ -103,10 +103,37 @@ function runTests(){
  actions.syncMode('manual');assert.equal($('#guideList').hidden,false);
  console.log('Checked update badge, fallback, sort, deck safety, calculator and pivot.');
 
+  const e='@保鑣',a='嗜血者',b='泰坦的決意',other='@奧術大師';
+  const pairs={at:123456,observedDuring:'19.3b',heroes:{
+    '菲艾':[[e,a,b,500,300,125],[b,e,a,3,3,3],[e,a,other,700,500,350],[e,b,b,600,500,105],[a,b,'未辨識',20,4,1]],
+    '妮可':[[a,b,e,350,195,115],[b,a,b,250,123,23],[a,b,e,200,100,250]],
+    '莉莉亞':[[a,b,e,222,111,95]],'無此角色':[[a,b,e,250,111,20]]
+  },holders:{[e]:[['菲艾',80,32,1234],['莉莉亞',52,12,100]]}};
+  assert.equal(pairRows(pairs,[e]).length,4);
+  assert.equal(pairRows(pairs,[e,a]).length,3);
+  assert.equal(pairRows(pairs,[a,e],'菲艾',true).length,3);
+  assert.deepEqual(pairRemaining([b,a,b],[b,b]),[a]);
+  assert.equal(pairRemaining([a,b,e],[b,b]),null);
+  pairData=pairs;pairState.readAt=Date.now();location.hash='#gear';renderPage();
+  verify(main.innerHTML);verify($('#pairResults').innerHTML);
+  assert.equal(pairState.results[0].name,'妮可');
+  assert.equal(pairState.results.length,3);
+  actions.pairSort('top4');assert.equal(pairState.results[0].games,600);
+  actions.pairMode('holders');assert.equal(pairState.results.length,1);
+  assert.equal(pairState.results[0].games,1234);
+  actions.pairMode('sets');actions.pairOpen('1');verify($('#pairPickList').innerHTML);
+  actions.pairKind('badge');assert.ok($('#pairPickList').innerHTML.includes('保鑣徽章'));
+  actions.pairInfo(a);verify(modal.innerHTML);
+  location.hash='#'+pairAddress([e,a]);renderPage();
+  assert.equal(pairState.results.length,2);
+  assert.ok(pairState.results.every(r=>r.rest.length===1&&r.rest[0]===b));
+  actions.pairPivot('菲艾');assert.deepEqual([...pEmblems],['保鑣']);assert.deepEqual([...picked],['菲艾']);
+  console.log('Checked gear combinations, double items, exact conditional samples, sorting, emblem and hero restrictions.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
-const scripts=['roster','meta','solver','app','live'].map(readJS).join('\n');
+const scripts=['roster','meta','solver','app','live','pairs'].map(readJS).join('\n');
 vm.runInNewContext(scripts+'\n;('+runTests.toString()+')()',{
+  URLSearchParams,
   console,verify,assert,setInterval(){},fetch:async()=>Response.json({}),AbortSignal,Response,document:{querySelector:mock,addEventListener(){}},window:{scrollTo(){},addEventListener(){}},location:{hash:''},history:{replaceState(){}},setTimeout:f=>f(),clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},performance
 });
 

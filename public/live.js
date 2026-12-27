@@ -26,7 +26,7 @@ function syncedData(s){
 function gearVersion(name){
   const r=networkState?.gear?.[name];
   const later=networkState?.board?.patch;
-  if(r?.source==='opgg-item'&&r.patch===null)return (r.observedDuring===later?'':'上次資料 · ')+'OP.GG 單件統計 · 來源未標版號 · '+stamp(r.at)+' 台北時間';
+  if(r?.source==='opgg-item'&&r.patch===null)return (r.observedDuring===later?'':'上次資料 · ')+'OP.GG · 來源未標版號 · '+stamp(r.at)+' 台北時間';
   if(!r)return `${later&&later!=='19.2b'?'此英雄仍用前版數據 · ':''}OP.GG 19.2b · 全球積分對戰 · 全牌階 · 2026/12/27`;
   return `${r.patch!==later?'前版數據 · ':''}OP.GG ${r.patch} · ${stamp(r.at)} 台北時間`;
 }
@@ -80,7 +80,7 @@ async function readCurrent(){
     }else if(!networkState?.board&&s&&!s.board){networkState={error:s.error,lastCheck:s.lastCheck}}
     else throw Error('schema');
   }catch{networkState={...(networkState||{}),error:'offline',loading:false}}
-  finally{requesting=false;displaySync()}
+  finally{requesting=false;displaySync();actions.updatePairs?.()}
 }
 Object.assign(actions,{
   syncHeader:displaySync,

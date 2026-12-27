@@ -45,7 +45,7 @@ function toast(message){
   clearTimeout(timer);$('#toast').textContent=message;$('#toast').classList.add('show');
   timer=setTimeout(()=>$('#toast').classList.remove('show'),2300);
 }
-const views = {comps:['陣容排行','layers'],ladder:['特性階梯','calc'],pivot:['轉陣助手','swap'],champions:['英雄圖鑑','sword'],traits:['特性圖鑑','hex']};
+const views = {comps:['陣容排行','layers'],gear:['配裝查詢','shield'],ladder:['特性階梯','calc'],pivot:['轉陣助手','swap'],champions:['英雄圖鑑','sword'],traits:['特性圖鑑','hex']};
 const search = (id,text,value='')=>`<label class="search">${icon('find')}<input type="search" id="${id}" aria-label="${text}" placeholder="${text}" autocomplete="off" value="${esc(value)}"></label>`;
 const tabs = (action,list,value)=>`<div class="tabs">${list.map(([key,title])=>`<button data-do="${action}" data-key="${key}" aria-pressed="${key===value}" class="${key===value?'on':''}">${title}</button>`).join('')}</div>`;
 const empty = (text,action='clearFilter',label='清除篩選')=>`<div class="empty">${icon('tray')}<p>${text}</p>${action?btn(action,label):''}</div>`;
@@ -88,7 +88,7 @@ function go(v){
   else location.hash=v;
 }
 function renderPage(){
-  let route=location.hash.slice(1);
+  let route=location.hash.slice(1).split('?')[0];
   view=Object.hasOwn(views,route)?route:'comps';
   if(modal.open)modal.close();
   document.title=views[view][0]+'｜RIFF 戰棋研究室';
@@ -96,6 +96,7 @@ function renderPage(){
   $('.quick [data-do="search"]').innerHTML=icon('find');
   $('.quick [data-do="saves"]').innerHTML=icon('save')+'<span>我的收藏</span>';
   if(view==='comps')compsPage();
+  else if(view==='gear')actions.gearPage?.();
   else if(view==='ladder')ladderPage();
   else if(view==='pivot')pivotPage();
   else {bookQ='';bookLocked=false;bookFilter='全部';bookTrait='';bookPage()}
@@ -106,7 +107,7 @@ function compsPage(){
   main.innerHTML=`<section class="hero">
   <div class="season"><b>S19</b>稜鏡巡演<span id="seasonPatch">攻略 19.2b</span></div>
   <h1>聯盟戰棋攻略</h1>
-  <div class="actions">${btn('ladder','特性階梯計算機','calc','primary')}${btn('pivot','轉陣助手','swap')}</div>
+  <div class="actions">${btn('ladder','特性階梯計算機','calc','primary')}${btn('gearPage','配裝查詢','shield')}${btn('pivot','轉陣助手','swap')}</div>
   </section>
   <section id="syncSummary" aria-live="polite"></section><section id="liveRankings" hidden></section><div id="guideList"><div class="bar sectiontop"><h2 class="sectTitle">${icon('chart')}19.2b 攻略精選</h2>
   <div class="meta">全球・白金以上<i></i>近 3 天<i></i>12/27 更新<button data-do="sources" aria-label="查看統計說明" title="查看統計說明">${icon('info')}</button></div></div>
@@ -294,7 +295,7 @@ function drawSolution(){
    ${kd.length?`<div class="starRow"><small>K/DA 星等</small>${kd.map(n=>`<button class="tag" data-do="star" data-key="${n}" title="點擊切換一至三星">${short(n)} <strong>${stars()[n]} ★</strong></button>`).join('')}<small>合計 ${b.counts['K/DA']} ★</small></div>`:''}
    ${traitPills(b)}
    ${top?`<div class="suggest"><b>第 ${top} 階獎勵</b>${rewards[top]}${b.active.length>=9&&b.active.length<13?'。下一個獎勵在 13 階。':''}</div>`:''}
-   <div class="actions">${btn('pivotBoard','用這套找轉陣','swap','primary')}${btn('lockBoard','鎖定這套英雄','lock')}</div>
+   <div class="actions">${btn('pivotBoard','用這套找轉陣','swap','primary')}${btn('lockBoard','鎖定這套英雄','lock')}${opt.emblems.length?btn('gearFrom','查'+short(opt.emblems[0])+'轉職配裝','shield','','@'+opt.emblems[0]):''}</div>
    <details open><summary>逐級上場順序</summary>${buildStages(b,activePool())}<p class="small">按這套名單由少到多試算。每一階都要打玩家回合，尚未解鎖的英雄可先用同特性棋子過渡。</p></details>
    ${locks.length?`<details open><summary>先解鎖 ${locks.length} 位英雄</summary>${lockNotes(locks)}</details>`:''}
    <details><summary>如何計算</summary><p class="note">每種已啟動的非唯一特性只算一次。K/DA 依星等合計，心鋼之聲與 R&B 一人即可啟動。上場順序以最終可戴徽章的隊員為候選，換人時請檢查徽章。採限量搜尋，優先找能達標且費用低的方案，未達標時可放寬條件再試。</p></details>
@@ -397,6 +398,7 @@ function gearAdvice(c,g){
     <small class="kitHelp">點裝備看合成與效果。出裝順序是攻略建議，有徽章時先留一格。</small>
     ${gearBuilds(g)}
     ${recipe(gearView.item,g)}
+    ${btn('gearFrom','用'+gearLabel(gearView.item)+'找搭配','shield','gearFrom',gearView.item)}
     <button class="link statLink" data-do="gearTab" data-key="rates">${icon('chart')} 比較 ${g.stats.length} 件裝備的勝率與配方</button>`;
 }
 function gearRanking(g){
@@ -437,7 +439,7 @@ function traitDetail(n){
   pop('特性詳情',`<div class="row"><span class="tmark">${traitIcon(n)}</span><div><h2>${n}</h2><small>${t.kind}特性 · ${t.unique?'不計入階梯':'可計入階梯'}</small></div></div>
   <h3>啟動門檻 ${n==='K/DA'?'· 合計星等':''}</h3><div class="pills">${t.steps.map(k=>`<span class="tag">${k}${n==='K/DA'?' ★':''}</span>`).join('')}</div>
   <p style="margin-top:14px">${t.desc}</p><h3>所屬英雄</h3>${faces(members(n))}
-  ${t.emblem?btn('addEmblem','帶入'+short(n)+'徽章試算','calc','primary',n):''}
+  ${t.emblem?'<div class="actions">'+btn('addEmblem','帶入'+short(n)+'徽章試算','calc','primary',n)+btn('gearFrom','查轉職配裝','shield','','@'+n)+'</div>':''}
   ${n==='合作'?btn('ladder','設定本局合作英雄','calc','primary'):''}
   ${related.length?`<h3>相關陣容</h3>${compLinks(related)}`:''}`);
 }
@@ -522,9 +524,9 @@ function addHero(n,toPivot){
   if(who[n].unlock)opt.noUnlock=false;
   go('ladder');
 }
-async function copyText(s){
-  try{await navigator.clipboard.writeText(s);toast('已複製陣容文字')}catch{
-    pop('複製陣容文字',`<textarea id="copyText" readonly>${esc(s)}</textarea><p class="small">已選取內容，可直接複製。</p>`);$('#copyText').select();
+async function copyText(s,label='陣容文字'){
+  try{await navigator.clipboard.writeText(s);toast('已複製'+label)}catch{
+    pop('複製'+label,`<textarea id="copyText" readonly>${esc(s)}</textarea><p class="small">已選取內容，可直接複製。</p>`);$('#copyText').select();
   }
 }
 const exampleUnits=['莉莉亞','妮可','希格斯','路西恩','巴德','梅爾','亞盧妮'];

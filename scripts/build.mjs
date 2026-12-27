@@ -10,6 +10,6 @@ for(const hero of roster){
  await access('public/portraits/'+hero.key+'.webp');
 }
 for(const id of Object.values(ITEM_ART))await access('public/items/'+id);
-for(const name of ['index.html','app.js','live.js','live.css','solver.js','style.css','tools.css','hero.png','logo.svg'])await access('public/'+name);
+for(const name of ['index.html','app.js','live.js','live.css','pairs.js','pairs.css','solver.js','style.css','tools.css','hero.png','logo.svg'])await access('public/'+name);
 console.log('Validated',roster.length,'heroes and',Object.keys(ITEM_ART).length,'item images.');
 
