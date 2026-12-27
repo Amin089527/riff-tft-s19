@@ -1,0 +1,8 @@
+node_modules/
+.netlify/
+.env
+.env.*
+.cache/
+public/api/current.json
+.DS_Store
+

@@ -1,0 +1,58 @@
+import {mkdir,readFile,writeFile,appendFile,rename} from 'node:fs/promises';
+import {advance,displayState} from '../lib/refresh.mjs';
+import {roster,recipes} from '../lib/catalog.mjs';
+const dataPath='public/api/current.json';
+const cacheFile='.cache/state.json';
+const origin=process.env.PAGES_URL;
+const time=Date.now();
+const deadline=time+600000;
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function lastSaved(){
+  let state={};
+  try{state=JSON.parse(await readFile(cacheFile,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+  if(!origin)return state;
+  const root=new URL(origin);
+  if(root.protocol!=='https:'||!root.hostname.endsWith('.github.io'))return state;
+  const url=new URL(root.pathname.replace(/\/?$/,'/')+'api/current.json',root.origin);
+  try{
+    const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000),cache:'no-store'});
+    if(res.status===404)return state;
+    if(!res.ok)throw Error('HTTP '+res.status);
+    const s=await res.json();
+    if(!s?.board)return state;
+    if(!state.board||s.board.at>state.board.at)state={board:s.board,gear:s.gear||{},deckCheck:s.deckCheck};
+    return state;
+  }catch(err){
+    if(!state.board&&process.env.GITHUB_EVENT_NAME==='schedule')throw Error('Cannot confirm previous data. Skipping deployment to preserve last version.');
+    console.warn('Previous public state not available. Using local cache or bundled snapshot.');
+    return state;
+  }
+}
+await mkdir('.cache',{recursive:true});await mkdir('public/api',{recursive:true});
+let state=await lastSaved();
+let passes=0;
+do{
+  const next=await advance(state,{force:true,budget:Math.min(75000,deadline-Date.now())});
+  state=next;
+  await writeFile(cacheFile+'.tmp',JSON.stringify(state));await rename(cacheFile+'.tmp',cacheFile);
+  if(!state.job||state.error)break;
+  await sleep(1000);
+}while(++passes<14&&Date.now()+5000<deadline);
+const display=displayState(state);
+const count=Object.values(display.gear).filter(r=>r.patch===display.board?.patch).length;
+const heroes=new Set(roster.map(h=>h.name));
+for(const [n,r] of Object.entries(display.gear)){
+ if(!heroes.has(n)||!Array.isArray(r.rows)||r.rows.some(row=>!Object.hasOwn(recipes,row[0])))throw Error('Invalid item data');
+}
+await writeFile(dataPath,JSON.stringify(display));
+const notes=[
+  '# RIFF · S19',
+  '上次檢查（UTC） '+new Date(state.lastCheck).toISOString(),
+  '陣容版本 '+(display.board?.patch||'內建 19.2b')+' ｜自動取得 '+(display.board?.decks?.length||0)+' 套',
+  '同版單件裝備統計 '+count+' / '+roster.length+' 位英雄',
+  '同步狀態 '+(display.error||display.gearError||(display.progress?'分批處理中':'已完成'))
+].join('\n\n');
+console.log(notes);
+if(display.error||display.gearError)console.log('::warning::Incomplete OP.GG reply. The site keeps the last verified data for missing entries.');
+if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,notes+'\n');
+

@@ -1,0 +1,116 @@
+
+const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
+const dist=path.resolve(__dirname,'../public');
+const readJS=file=>fs.readFileSync(path.join(dist,file+'.js'),'utf8');
+const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
+const nodes=new Map();
+function mock(id) {
+  if(!nodes.has(id))nodes.set(id,{id,innerHTML:'',value:'',open:false,addEventListener(){},classList:{add(){},remove(){}},close(){this.open=false},showModal(){this.open=true},focus(){},select(){},scrollIntoView(){}});
+  return nodes.get(id)
+}
+function verify(s){
+  assert.ok(s.length>0);
+  assert.ok(!s.includes('undefined')&&!s.includes('NaN'),s.match(/.{0,50}(undefined|NaN).{0,50}/)?.[0]);
+  for(let [,src] of s.matchAll(/(?:src|href)="([^"#]+)"/g))if(!src.startsWith('http'))assert.ok(fs.existsSync(path.join(dist,src)),src)
+}
+verify(html);
+function runTests(){
+
+  assert.equal(Object.keys(RECIPES).length,36);
+  assert.equal(Object.keys(ITEM_ART).length,44);
+  assert.equal(Object.keys(GEAR).length,94);
+  let checked=0, compared=0;
+  for(const c of CHAMPS) {
+    champion(c.name);
+    const g=GEAR[c.name];
+    assert.equal(g.kit.length,5);
+    assert.equal(new Set(g.kit).size,5);
+    assert.ok(g.source.includes(c.key));
+    assert.ok(g.tip.length>14&&modal.innerHTML.includes(g.tip));
+    for(const item of g.kit){
+      actions.gearItem(item); const html=$('#gearPanel').innerHTML;
+      verify(html);assert.ok(html.includes(RECIPES[item].effect)&&html.includes(per(gearData(g,item)[1])));
+      assert.ok(RECIPES[item].parts.every(part=>html.includes(part)));
+      checked++;
+    }
+    actions.gearTab('skills');assert.ok($('#gearPanel').innerHTML.includes(c.skill));verify($('#gearPanel').innerHTML);
+    actions.gearTab('rates');verify($('#gearPanel').innerHTML);
+    for(const [item,top,win,count] of g.stats){
+      assert.ok(count>0&&win>=0&&win<=top&&top<=100&&RECIPES[item]);
+      assert.ok($('#gearPanel').innerHTML.includes(fmtGames(count)));
+      compared++;
+    }
+    for (let sort=1;sort<=3;sort++) {
+      actions.gearSort(String(sort));
+      let first=[...g.stats].sort((a,b)=>b[sort]-a[sort]||b[3]-a[3])[0];
+      assert.ok($('#gearPanel').innerHTML.includes('<b>'+gearLabel(first[0])+'</b>'));
+    }
+    for (const part of PARTS) {
+      actions.gearPart(part);
+      const filtered=g.stats.filter(([item])=>RECIPES[item].parts.includes(part));
+      assert.equal(($('#gearPanel').innerHTML.match(/data-do="gearExpand"/g)||[]).length,filtered.length);
+      if(filtered.length){
+        actions.gearExpand(filtered[0][0]);assert.ok($('#gearPanel').innerHTML.includes(RECIPES[filtered[0][0]].effect));
+      }
+    }
+    actions.gearTab('kit');verify($('#gearPanel').innerHTML);
+  }
+  for (const comp of COMPS) for (const [n,list] of [[comp.carry,comp.items],[comp.tank,comp.tankItems]]) for(const item of list){
+    actions.worn(n+'|'+item);assert.ok(modal.innerHTML.includes(RECIPES[item].effect));assert.equal(gearView.item,item);
+  }
+  assert.equal(gearData(GEAR['賈克斯'],'精進之矛')[2],18.8);
+  assert.equal(gearData(GEAR['妮可'],'打手連枷')[3],27429);
+  console.log('Validated',checked,'guide slots,',compared,'item stats, 752 component filters, 78 comp items');
+
+  assert.equal(CHAMPS.length,94);
+  assert.equal(TRAITS.length,47);
+  assert.equal(COMPS.length,13);
+  verify($('#results').innerHTML);
+  for (const c of COMPS) {verify(detail(c));assert.equal(c.units.length,new Set(c.units).size);actions.open(c.id);verify($('#results').innerHTML)}
+  for(const c of CHAMPS) {champion(c.name);verify(modal.innerHTML);assert.ok(c.skill&&c.spell); for(const t of c.traits)assert.ok(what[t], t)}
+  for(const t of TRAITS){traitDetail(t.name);verify(modal.innerHTML)}
+  for(const v of ['champions','traits','pivot','comps','ladder']){location.hash='#'+v;renderPage();verify(main.innerHTML)}
+  verify($('#output').innerHTML);
+  assert.ok(boards[0].active.length>=9);
+  console.log('Default',boards[0].units,boards[0].active,boards[0].holders);
+  for(let i=0;i<boards.length;i++){actions.choose(i);verify($('#output').innerHTML)}
+  actions.example();
+  assert.ok(boards[0].active.length>=9);
+  actions.pivotBoard();location.hash='#pivot';renderPage();
+  assert.ok($('#matches').innerHTML.includes('換下')); verify($('#matches').innerHTML);
+  actions.useExample();verify($('#matches').innerHTML);
+  for(const mode of ['include','exclude','emblems','picked','pEmblems','collab']){picker(mode);verify($('#pickerGrid').innerHTML)}
+  globalSearch();drawHits('保鑣');verify($('#hits').innerHTML);
+  for(const c of COMPS){location.hash='#ladder';actions.toLadder(c.id);if(!boards.length)console.log(c.name,errors(),$('#output').innerHTML.slice(0,140));else verify($('#output').innerHTML)}
+  opt={...defaults(),noUnlock:true};updateLadder();assert.ok(boards.length);assert.ok(boards.every(b=>b.units.every(n=>!who[n].unlock)));console.log('No unlock',boards[0].units,boards[0].active);
+
+ const original=GEAR['賈克斯'].stats;
+ const board={at:123456,patch:'19.3b',decks:COMPS.slice(0,3).map(c=>({...c,name:'<img>危險內容測試',games:178}))};
+ const s={board,gear:{'賈克斯':{at:123456,patch:'19.3b',rows:original.slice(0,4)}}};
+ assert.equal(syncedData({...s,board:{...board,patch:'20.1'}}),null);
+ assert.equal(syncedData({...s,board:{...board,decks:[]}}),null);
+ networkState=syncedData(s);
+ assert.ok(networkState.board);
+ assert.ok(gearVersion('賈克斯').includes('19.3b'));
+ assert.ok(gearVersion('妮可').includes('前版'));
+ location.hash='#comps';renderPage();displaySync();
+ assert.ok($('#guideList').hidden&&!$('#liveRankings').hidden);
+ assert.ok($('#liveRankings').innerHTML.includes('&lt;img&gt;'));
+ assert.ok(!$('#liveRankings').innerHTML.includes('<img>危險'));
+ actions.syncSort('win');verify($('#liveRankings').innerHTML);
+ actions.syncPivot('0');assert.deepEqual(picked,COMPS[0].units);
+ actions.syncCalc('0');assert.deepEqual(opt.include,COMPS[0].units);
+ actions.syncMode('manual');assert.equal($('#guideList').hidden,false);
+ console.log('Checked update badge, fallback, sort, deck safety, calculator and pivot.');
+
+  console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
+}
+const scripts=['roster','meta','solver','app','live'].map(readJS).join('\n');
+vm.runInNewContext(scripts+'\n;('+runTests.toString()+')()',{
+  console,verify,assert,setInterval(){},fetch:async()=>Response.json({}),AbortSignal,Response,document:{querySelector:mock,addEventListener(){}},window:{scrollTo(){},addEventListener(){}},location:{hash:''},history:{replaceState(){}},setTimeout:f=>f(),clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},performance
+});
+
+
+
+
+

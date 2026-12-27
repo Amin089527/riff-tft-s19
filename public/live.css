@@ -1,0 +1,39 @@
+#syncSummary {margin-top:20px}
+.syncHead,.syncHead strong,.syncActions,.syncStat,.syncLinks,.rankCaption {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.syncHead {justify-content:space-between;padding:16px 19px;border-radius:13px;background:#181b28;border:1px solid #343850}
+.syncHead strong {color:#f6cb8e;gap:8px;font-size:1rem}
+.syncHead strong.good {color:var(--mint)}
+.syncHead span,.syncLine small{display:block;font-size:.875rem;color:#b5bcd0;margin-top:4px}
+.syncActions .tabs button {padding:7px 10px}
+.syncActions .link{font-size:.9rem}
+.rankCaption{margin:25px 0 12px}
+#liveRankings a{color:#c9aaff;text-decoration:underline}
+.syncList{margin-top:15px}
+.syncLine{display:grid;grid-template-columns:minmax(155px,1fr) minmax(0,2.65fr) minmax(200px,1.05fr) 114px;align-items:center;gap:15px;padding:18px;border-bottom:1px solid var(--line)}
+.syncLine:last-child{border:0}
+.syncLine>.portraits{display:flex;flex-wrap:wrap;gap:7px}
+.syncLine .unit{width:clamp(39px,3vw,48px)}
+.syncStat{font-variant-numeric:tabular-nums;font-weight:650;justify-content:space-between;gap:6px}
+.syncStat>div{text-align:center}
+.syncStat>div:nth-child(2){color:var(--mint)}
+.syncLinks{gap:5px}
+.syncLinks .btn{padding:6px 12px;min-height:33px;font-size:.9rem}
+@media(max-width:1000px){
+  .syncLine{grid-template-columns:1fr auto;gap:10px}
+  .syncLine>.portraits{grid-column:1/-1;grid-row:2}
+  .syncStat{grid-column:1;grid-row:3;justify-content:start;gap:18px}
+  .syncLinks{grid-column:2;grid-row:1}
+  .syncLine .unit{width:48px}
+}
+@media(max-width:620px){
+  .syncHead,.syncLine{padding:13px}
+  .syncLine{grid-template-columns:minmax(0,1fr)}
+  .syncLinks{grid-row:4;grid-column:1}
+  .syncStat{justify-content:space-between}
+  .syncLine .unit{width:calc((100% - 32px)/9)}
+  .syncLine>.portraits{gap:4px}
+  .syncLine .uname{display:none}
+  .syncActions{gap:7px}
+  .syncHead span{font-size:.84rem}
+}
+
