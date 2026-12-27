@@ -172,7 +172,7 @@ function pairBest(r,all,key){
   const note=raw[p.sort]>r[p.sort]?'<button class="pairRaw" data-do="pairAny"><b>'+(raw.games<100?'小樣本':'不限場次')+'</b> '+raw.rest.map(pairName).map(esc).join(' ＋ ')+' 的'+key+'為 '+per(raw[p.sort])+'，僅 '+fmtGames(raw.games)+' 場。<span>看所有場次</span></button>':'';
   return '<section class="pairBest"><div class="bar"><b>'+esc(r.name)+(r.rest.length===2?'再補這兩件':'最後一格補這件')+'</b><span>'+caption+' · '+label+'</span></div>'+
    '<div class="pairFinish">'+r.rest.map(pairCell).join('<i>＋</i>')+'</div>'+
-   '<div class="pairScore"><b>吃雞率 '+per(r.win)+'</b><span>前四率 '+per(r.top4)+'</span><span>'+fmtGames(r.games)+' 場</span>'+(r.games<100?'<strong>小樣本，排名容易波動</strong>':'')+'<button class="toRanking" data-do="allBuilds">看配裝排名'+icon('down')+'</button></div>'+note+'</section>';
+   '<div class="pairScore"><b>吃雞率 '+per(r.win)+'</b><span>前四率 '+per(r.top4)+'</span><span>'+fmtGames(r.games)+' 場</span>'+(r.games<100?'<strong>小樣本，排名容易波動</strong>':'')+'<button class="toRanking" data-do="jumpFormation">看站位配裝'+icon('grid')+'</button><button class="toRanking" data-do="allBuilds">看配裝排名'+icon('down')+'</button></div>'+note+'</section>';
 }
 function drawPairs(){
   const p=pairState, box=$('#pairResults');
@@ -266,6 +266,7 @@ Object.assign(actions,{
   },
   pairNext(){pairState.limit+=10;drawPairs()},
   allBuilds(){$('#allBuilds')?.scrollIntoView({block:'start'})},
+  jumpFormation(){$('#formation-plan')?.scrollIntoView({block:'start'})},
   pairAny(){pairState.min=1;pairState.autoMin=false;pairState.limit=10;drawPairs()},
   pairPivot(i){
     const result=pairState.results[Number(i)];

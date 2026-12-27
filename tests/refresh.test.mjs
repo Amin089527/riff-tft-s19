@@ -30,6 +30,24 @@ function mock(patch='19.3',gear=patch,group=false){
      return {patch:gear,data:group?[{...stats,items:['Shock','Tank','Sword']}]:rows}},
  });
 }
+test('deck-only refreshes reuse verified S19 recipe ids without extra catalog calls',async()=>{
+  const hero=roster[0],cat=[{name:'Jeweled Gauntlet',apiName:'DA_AliasFromCatalog'}]
+  const listing=structuredClone(decks)
+  listing[0].units[0]={key:hero.key,items:['DA_AliasFromCatalog']}
+  let calls=0
+  const remote=async()=>({itemIds:['DA_AliasFromCatalog'],has:()=>true,async call(name){
+    if(name==='tft_list_meta_decks')return {patch:'19.3',decks:listing}
+    if(name==='tft_list_item_combinations'){calls++;return {set:19,data:cat}}
+    return []
+  }})
+  const s=await advance({},{time:t,connect:remote})
+  assert.deepEqual(displayState(s).board.decks[0].loadouts,{[hero.name]:['寶石手套']})
+  const fresh=await advance({...s,gearError:null},{time:t+7*3600000,connect:remote})
+  assert.equal(fresh.error,null)
+  assert.equal(calls,1)
+  assert.deepEqual(displayState(fresh).board.decks[0].loadouts,{[hero.name]:['寶石手套']})
+  assert.ok(!JSON.stringify(displayState(fresh)).includes('DA_AliasFromCatalog'))
+})
 test('a fresh item snapshot is retained while independent three-item results are added',async()=>{
   const cat=Object.values(recipes).slice(0,4).map((r,i)=>({name:r.en,apiName:'DA_Example'+i}));
   const hero=roster[0], single={patch:null,source:'opgg-item',observedDuring:'19.3',at:t,rows:Object.keys(recipes).slice(0,4).map(i=>[i,50,10,500])};

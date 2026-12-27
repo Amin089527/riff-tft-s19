@@ -131,29 +131,14 @@ function drawRows(){
   <div class="row end">${ib('save',saved.includes(c.id)?'取消收藏':'收藏陣容','save',c.id,saved.includes(c.id)?'saved':'')}${ib('open',opened===c.id?'收合陣容':'查看陣容','down',c.id,'expand')}</div>
   </div>${opened===c.id?detail(c):''}</article>`).join('')}</section>`:empty(filter==='收藏'&&!saved.length?'還沒有收藏。點陣容右側的書籤即可保存。':'沒有符合條件的陣容。','clearFilter','顯示全部陣容');
 }
-function hexboard(c){
-  const grid=Array(28).fill('');
-  const front=[3,2,4,1,5,0,6,10,9,11,8,12,7,13];
-  const back=[27,21,25,23,26,22,24,20,14,19,15,17,16,18];
-  const names=[c.tank,c.carry,...c.units.filter(n=>n!==c.tank&&n!==c.carry)];
-  for(let n of names){
-    if(n==='阿姆姆'){grid[0]=n;front.splice(front.indexOf(0),1);continue}
-    const melee=who[n].range<=2;
-    let pool=melee?front:back;
-    let idx=pool.shift();
-    if(c.units.includes('阿姆姆')&&[1,7].includes(idx))idx=pool.shift();
-    grid[idx]=n;
-  }
-  return `<div class="board" aria-label="建議站位，上方為前排">${[0,1,2,3].map(r=>`<div class="hexline">${grid.slice(r*7,r*7+7).map(n=>n?`<button class="hex" data-do="champ" data-key="${n}" style="--cc:${colors[who[n].cost]}" title="${n}"><img src="portraits/${who[n].key}.webp" alt="${n}"></button>`:'<span class="hex"></span>').join('')}</div>`).join('')}</div>`;
-}
 function loadout(n,items,label){
   return `<div class="equip">${unit(n)}<div><h3>${label} · ${n}</h3><div>${items.map(i=>`<button class="item" data-do="worn" data-key="${n}|${i}" title="查看${n}的裝備與配方">${gearPic(i)}${gearLabel(i)}</button>`).join('')}</div></div></div>`;
 }
 function detail(c){
   const b=countBoard(c.units,CHAMPS,TRAITS,[],{});
   const locked=c.units.filter(n=>who[n].unlock);
-  return `<div class="detail"><div class="detailgrid">
-  <section><div class="bar"><h3>成形站位</h3><small>${c.level} 人口 · 以二星估算</small></div>${hexboard(c)}
+  return `<div class="detail">${formationBlock('guide',c,c.carry)}<div class="detailgrid">
+  <section><div class="bar"><h3>成形重點</h3><small>${c.level} 人口 · 以二星估算</small></div>
   <p class="note">${c.position}</p><div class="sep"></div>${traitPills(b)}
   <div style="margin-top:18px">${loadout(c.carry,c.items,'主輸出')}${loadout(c.tank,c.tankItems,'前排')}</div>
   </section>

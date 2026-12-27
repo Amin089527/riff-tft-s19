@@ -24,6 +24,22 @@ test('summary statistics never replace or suppress individual item measurements'
   }
   assert.deepEqual(normalizeItems({...pair,items:[{name:'Shojin'},{name:'JG'}]},recipes).rows,[])
 })
+test('deck suggestions are complete and bound to their own unit, not to the aggregate rates',()=>{
+  const units=roster.slice(0,3).map(c=>({key:c.key,items:[]}))
+  units[0].items=['DA_GuinsoosRageblade','DA_Quicksilver','DA_Quicksilver']
+  units[1].items=['DA_Example','TFT_Item_SpearOfShojin']
+  const raw={patch:'19.2b',decks:[{...pair,units,averagePlacement:4.16}]}
+  const parse=()=>normalizeDecks(raw,roster,{DA_Example:'打手連枷',DA_Bad:'@保鑣',DA_Slayer_Emblem:'寶石手套'}).decks[0]
+  const valid=parse()
+  assert.deepEqual(valid.loadouts,{'賈克斯':['鬼索的狂暴之刃','水銀兜帽','水銀兜帽'],'阿璃':['打手連枷','精進之矛']})
+  assert.equal(valid.games,429149)
+  for(const list of [[],['DA_Bad'],['DA_Slayer_Emblem'],['DA_Bloodthirster','unknown'],['DA_ThievesGloves','DA_Quicksilver'],Array(4).fill('DA_Quicksilver'),[{name:'DA_Quicksilver'}],['<script>'],['DA_Radiant_Shield']]){
+    units[2].items=list
+    assert.deepEqual(parse(),valid)
+  }
+  units[2].items=['DA_ThievesGloves']
+  assert.deepEqual(parse().loadouts['凱莎'],['竊賊手套'])
+})
 test('nested MCP text with table and percent strings',()=>{
   const table={meta:{patch_version:'19.2b'},headers:['Item ID','Top 4 Rate','Win Rate','Games'],rows:[['TFT_Item_SpearOfShojin','57.3%','19.0%','429,149']]}
   const raw={result:{content:[{type:'text',text:JSON.stringify({data:table})}]}}

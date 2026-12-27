@@ -51,6 +51,7 @@ function displaySync(){
   ranks.hidden=!guide.hidden;
   if(!ranks.hidden)showRanks();
 }
+let liveFormation='';
 function showRanks(){
   const holder=$('#liveRankings'),b=networkState?.board;
   if(!holder||!b)return;
@@ -60,7 +61,8 @@ function showRanks(){
   <section class="list syncList">${sorted.map(d=>`<article class="syncLine"><div><b>${esc(d.name)}</b><small>${slots(d.units)} 人口${d.games>0?' · '+fmtGames(d.games)+' 場':''}</small></div>
     ${faces(d.units,d.carry,true,'compact')}
     <div class="syncStat"><div><small>平均名次</small>${d.avg.toFixed(2)}</div><div><small>前四率</small>${per(d.top4)}</div><div><small>吃雞率</small>${per(d.win)}</div></div>
-    <div class="syncLinks">${btn('syncPivot','找轉陣','swap','',d.i)}${btn('syncCalc','算特性','calc','',d.i)}</div></article>`).join('')}</section>`;
+    <div class="syncLinks">${btn('rankBoard',liveFormation===d.units.join('|')?'收起站位':'站位配裝','grid','foOpen',d.i)}${btn('syncPivot','找轉陣','swap','',d.i)}${btn('syncCalc','算特性','calc','',d.i)}</div></article>
+    ${liveFormation===d.units.join('|')?formationBlock('live',d,d.carry):''}`).join('')}</section>`;
 }
 async function readCurrent(){
   if(requesting)return;
@@ -87,6 +89,13 @@ Object.assign(actions,{
   readLatest:readCurrent,
   syncMode(k){liveMode=k;displaySync()},
   syncSort(k){liveSort=k;showRanks()},
+  rankBoard(i){
+    const deck=networkState?.board?.decks[i];if(!deck)return;
+    const signature=deck.units.join('|');
+    liveFormation=liveFormation===signature?'':signature;
+    showRanks();
+    if(liveFormation)$('#formation-live')?.scrollIntoView({block:'start'});
+  },
   syncPivot(i){const d=networkState?.board?.decks[i];if(!d)return;picked=[...d.units];pEmblems=[];pivotStyle='全部';go('pivot')},
   syncCalc(i){const d=networkState?.board?.decks[i];if(!d)return;opt={...defaults(),level:slots(d.units),include:[...d.units],maxCost:7,emblems:[],target:0};go('ladder')},
 });

@@ -162,7 +162,7 @@ function planSummary(row,hero){
 
 function planStageCard(step,label,phase){
   return `<article class="routeStep">
-    <div class="routePhase"><b>${label}</b><small>${slots(step.units)} 人口</small></div>
+    <div class="routePhase"><b>${label}</b><small>${slots(step.units)} 人口</small><button class="link foJump" data-do="formJump" data-key="${slots(step.units)}">看站位</button></div>
     <div class="routeBody">${phase==='late'?'':faces(step.units,'',true,'routeFaces')}
       <p>${esc(step.text)}</p>${step.hint?`<small>${esc(step.hint)}</small>`:''}
     </div>
@@ -209,6 +209,7 @@ function planPanel(){
     ${planTraits(d,badges)}
     <div class="routeEffect">${planSummary(row,hero)}</div>
     ${picks.length>1?`<div class="routeChoices" aria-label="切換陣容"><small>比較陣容</small>${picks.join('')}</div>`:''}
+    ${formationBlock('plan',d,hero,p.owned,p.results?.[0]?.rest||[])}
     <div class="bar routeTitle"><h3>前中期怎麼過渡</h3><small>過渡建議 · 點頭像看解鎖條件</small></div>
     <div class="routeSteps">${planStageCard(stages.early,'前期','early')}${planStageCard(stages.mid,'中期','mid')}${stages.bridge?planStageCard(stages.bridge,'過渡','bridge'):''}${planStageCard(stages.late,'成形','late')}</div>
     <div class="bar routeEnd"><small>${esc(version)}</small>${btn('planPivot','整隊帶入轉陣助手','swap')}</div>`;

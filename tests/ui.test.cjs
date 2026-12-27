@@ -242,9 +242,58 @@ function runTests(){
     if(pairState.plan?.rows[0]?.out)assert.ok(!preview.includes('陣容吃雞率<b>'));
   }
   console.log('Checked emblem breakpoints, whole-deck sorting, missing data and item handoff.');
+
+  function verifyFormation(deck,steps){
+    assert.equal(steps.length,10);
+    for(const [index,step] of steps.entries()){
+      const {units,grid,gear,holder,tank}=step;
+      const context=deck.name+' · '+(index+1)+' 人口';
+      assert.equal(slots(units),index+1,context);
+      assert.equal(new Set(units).size,units.length,context);
+      assert.equal(grid.length,28,context);
+      assert.deepEqual(grid.filter(Boolean).sort(),[...units].sort(),context);
+      if(holder)assert.ok(units.includes(holder),context);
+      if(tank)assert.ok(units.includes(tank),context);
+      for(const n of units){
+        assert.ok(Object.hasOwn(who,n),context);
+        const items=gear[n];
+        assert.ok(Array.isArray(items)&&items.length>=1&&items.length<=3,context+' '+n);
+        assert.ok(items.every(pairKnown),context+' '+n);
+        if(items.includes('竊賊手套'))assert.equal(items.length,1,context);
+        const badges=items.filter(i=>i.startsWith('@'));
+        assert.equal(new Set(badges).size,badges.length,context);
+        assert.ok(badges.every(i=>!pairIntrinsic(n,i)),context+' '+n);
+      }
+    }
+    assert.deepEqual([...steps[slots(deck.units)-1].units].sort(),[...deck.units].sort(),deck.name);
+  }
+  for(const deck of COMPS)verifyFormation(deck,formationSteps(deck,deck.carry));
+  const mercury='水銀兜帽';
+  const danceSteps=formationSteps(dance,hero,[slayer],[blade,mercury]);
+  verifyFormation(dance,danceSteps);
+  for(const level of [4,5,6,7,8,9]){
+    const step=danceSteps[level-1];
+    const expected=level<9?'吶兒':hero;
+    assert.equal(step.holder,expected);
+    assert.deepEqual([...step.gear[expected]].sort(),[slayer,blade,mercury].sort());
+    assert.deepEqual(step.units.filter(n=>step.gear[n].includes(slayer)),[expected]);
+  }
+  assert.ok(danceSteps[4].units.includes('卡蜜兒'));
+  assert.ok(danceSteps[5].units.includes('維爾戈'));
+  assert.ok(danceSteps[6].units.includes('約瑞科')&&!danceSteps[6].units.includes('安妮'));
+  assert.ok(danceSteps[7].units.includes('蓋倫')&&danceSteps[7].units.includes('梅爾'));
+  assert.deepEqual([...formationSteps(dance,hero,['竊賊手套'])[8].gear[hero]],['竊賊手套']);
+  assert.deepEqual([...formationSteps(dance,hero,[blade,blade],[gem])[8].gear[hero]].sort(),[blade,blade,gem].sort());
+  const boardHTML=formationBlock('guide',dance,hero,[slayer],[blade,mercury]);
+  verify(boardHTML);
+  assert.match(boardHTML,/data-do="formLevel"/);
+  assert.equal((boardHTML.match(/data-cell=/g)||[]).length,28);
+  for(const n of dance.units)assert.ok(boardHTML.includes(n),n);
+  for(const item of [slayer,blade,mercury])assert.ok(boardHTML.includes(pairName(item)),item);
+  console.log('Checked 28-hex positioning, population changes and legal gear for all guides.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
-const scripts=['roster','meta','solver','app','live','pairs','plans'].map(readJS).join('\n');
+const scripts=['roster','meta','solver','app','live','pairs','plans','formation'].map(readJS).join('\n');
 vm.runInNewContext(scripts+'\n;('+runTests.toString()+')()',{
   URLSearchParams,
   console,verify,assert,setInterval(){},fetch:async()=>Response.json({}),AbortSignal,Response,document:{querySelector:mock,addEventListener(){}},window:{scrollTo(){},addEventListener(){}},location:{hash:''},history:{replaceState(){}},setTimeout:f=>f(),clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},performance
