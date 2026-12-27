@@ -9,6 +9,13 @@ const names = {[a]:'正義手套',[b]:'精進之矛',[e]:'@保鑣'}
 const sample = {characterId:hero,itemNames:[a,e,b],itemCount:4962,top4Count:2993,winCount:449,
   totalChampionCount:67269,winRate:.0905,top4Rate:.6032}
 const get = (...data) => queryRows({data},hero,names)
+test('S19 special placeholder requires Prodigy metadata',()=>{
+  const id='TFT_Emblem_CHANGEME'
+  const good=emblemMap({set:19,data:[{apiName:id,name:'Prodigy Emblem'}]})
+  assert.deepEqual(good,{[id]:'@不世之才'})
+  assert.deepEqual(emblemMap({set:19,data:[{apiName:id,name:'Other Emblem'}]}),{})
+  assert.equal(queryRows({data:[{...sample,itemNames:[a,id,b]}]},hero,{...names,...good})[0][1],'@不世之才')
+})
 
 test('all 22 S19 emblems use the public trait names',()=>{
   const roster = readFileSync(new URL('../public/roster.js',import.meta.url),'utf8')
