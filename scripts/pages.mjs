@@ -20,7 +20,7 @@ async function lastSaved(){
     if(!res.ok)throw Error('HTTP '+res.status);
     const s=await res.json();
     if(!s?.board)return state;
-    if(!state.board||s.board.at>state.board.at)state={board:s.board,gear:s.gear||{},deckCheck:s.deckCheck};
+    if(!state.board||s.board.at>state.board.at)state={board:s.board,gear:s.gear||{},deckCheck:s.deckCheck,builds:s.builds||{},buildChecked:s.buildChecked,gearChecked:s.gearChecked,gearError:s.gearError};
     return state;
   }catch(err){
     if(!state.board&&process.env.GITHUB_EVENT_NAME==='schedule')throw Error('Cannot confirm previous data. Skipping deployment to preserve last version.');
@@ -37,10 +37,11 @@ do{
   await writeFile(cacheFile+'.tmp',JSON.stringify(state));await rename(cacheFile+'.tmp',cacheFile);
   if(!state.job||state.error)break;
   await sleep(1000);
-}while(++passes<14&&Date.now()+5000<deadline);
+}while(++passes<20&&Date.now()+5000<deadline);
 const display=displayState(state);
 const count=Object.values(display.gear).filter(r=>r.patch===display.board?.patch).length;
 const measured=Object.values(display.gear).filter(r=>r.source==='opgg-item'&&r.observedDuring===display.board?.patch);
+const builds=Object.values(display.builds).filter(rs=>rs[0]?.observedDuring===display.board?.patch);
 const heroes=new Set(roster.map(h=>h.name));
 for(const [n,r] of Object.entries(display.gear)){
  if(!heroes.has(n)||!Array.isArray(r.rows)||r.rows.some(row=>!Object.hasOwn(recipes,row[0])))throw Error('Invalid item data');
@@ -52,6 +53,7 @@ const notes=[
   '陣容版本 '+(display.board?.patch||'內建 19.2b')+' ｜自動取得 '+(display.board?.decks?.length||0)+' 套',
   '同版單件裝備統計 '+count+' / '+roster.length+' 位英雄',
   '單件統計（未標版號） '+measured.length+' 位英雄，共 '+measured.reduce((n,r)=>n+r.rows.length,0)+' 筆',
+  '三件套統計（未標版號） '+builds.length+' 位英雄，共 '+builds.reduce((n,r)=>n+r.length,0)+' 組',
   '同步狀態 '+(display.error||display.gearError||(display.progress?'分批處理中':'已完成'))
 ].join('\n\n');
 console.log(notes);

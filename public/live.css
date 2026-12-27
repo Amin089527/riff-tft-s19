@@ -37,3 +37,25 @@
   .syncHead span{font-size:.84rem}
 }
 
+.gearBuilds{margin:14px 0;padding:13px 14px;background:#1e2333;border:1px solid #363d56;border-radius:12px}
+.buildTitle,.buildNumbers{display:flex;align-items:center;justify-content:space-between;gap:3px 10px;flex-wrap:wrap}
+.gearBuilds small{display:block;color:#b6bfd5;font-size:.82rem;line-height:1.6}
+.buildTitle small{color:var(--gold)}
+.buildRow{border-top:1px solid #373e55;padding:10px 0}
+.buildTitle{padding-bottom:8px}
+.buildNumbers{font-size:.88rem;color:#bdc5dc;font-variant-numeric:tabular-nums}
+.buildNumbers strong{color:#cfbaff}
+.buildNumbers b{color:var(--text)}
+.buildNumbers span:first-of-type b{color:var(--mint)}
+.buildItems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:7px}
+.buildItems .gchoice{justify-content:center;line-height:1.35;font-size:.86rem;min-height:38px}
+.buildItems+small{margin-top:4px}
+@media(max-width:540px){
+  .gearBuilds{padding:10px}
+  .buildNumbers{display:grid;grid-template-columns:1fr 1fr;font-size:.85rem}
+  .buildNumbers span:last-child{grid-area:1/2}
+  .buildNumbers span:last-child,.buildNumbers span:nth-of-type(2){text-align:right}
+  .buildItems .gchoice{flex-direction:column;font-size:.8rem;padding:6px 2px}
+  .buildItems .gpic{width:28px;height:28px}
+}
+

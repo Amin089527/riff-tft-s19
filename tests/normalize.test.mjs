@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {normalizeItems,normalizeChampions,normalizeDecks} from '../lib/normalize.mjs'
+import {normalizeItems,normalizeChampions,normalizeDecks,normalizeBuilds} from '../lib/normalize.mjs'
 
 const roster=[
   {name:'賈克斯',en:'Jax',key:'DA_Jax19'},
@@ -70,5 +70,45 @@ test('missing metrics stay null and partial comps are not silently truncated',()
 test('mixed versions do not create a patch and invalid responses fail closed',()=>{
   assert.equal(normalizeItems([{patch:'19.2a'},{patch:'19.2b'}],recipes).patch,null)
   for(const raw of [undefined,'<html>',null,{isError:true,data:[{name:'Shojin',...pair}]}]) assert.deepEqual(normalizeItems(raw,recipes),{patch:null,rows:[]})
+})
+
+const hero='DA_Elise19'
+const gear={DA_HandOfJustice:'正義手套',DA_JeweledGauntlet:'寶石手套',DA_StrikersFlail:'打手連枷'}
+const [a,b,c]=Object.keys(gear)
+const build=(itemNames,itemCount,top4Count,winCount=0)=>({characterId:hero,itemNames,itemCount,top4Count,winCount})
+test('build percentages use complete-set counts, never champion total or individual equipment',()=>{
+  const raw={data:[{...build([a,b,c],4962,2993,449),totalChampionCount:67269,winRate:.0905,top4Rate:.6032,avgPlacement:4.05}]}
+  const [r]=normalizeBuilds(raw,hero,gear)
+  assert.deepEqual(r.items,Object.values(gear))
+  assert.equal(r.games,4962)
+  assert.equal(r.win.toFixed(2),'9.05')
+  assert.equal(r.top4.toFixed(2),'60.32')
+  assert.deepEqual(normalizeItems(raw,recipes).rows,[])
+})
+test('pick common and strongest eligible build without summing permutations or losing duplicates',()=>{
+  const raw={data:[
+    build([a,c,b],700,650),build([a,b,c],2001,1000),build([b,b,c],201,145),
+    build([a,b,b],200,198),build([a,a,b],1000,600),build([c,c,c],300,100)
+  ]}
+  const picks=normalizeBuilds(raw,hero,gear)
+  assert.deepEqual(picks.map(r=>r.games),[2001,201])
+  assert.deepEqual(picks[1].items,['寶石手套','寶石手套','打手連枷'])
+  assert.deepEqual(raw.data[0].itemNames,[a,c,b])
+})
+test('alternative needs at least 100 games and a strictly higher top-four rate',()=>{
+  const raw={data:[build([b,b,c],99,99),build([a,b,c],500,250),build([b,b,b],100,50)]}
+  assert.equal(normalizeBuilds(raw,hero,gear).length,1)
+  raw.data.push(build([a,a,a],100,51))
+  assert.equal(normalizeBuilds(raw,hero,gear)[1].top4,51)
+})
+test('wrong hero, invalid sample, contradictory rates and unapproved items are skipped',()=>{
+  const row=build([a,b,c],100,50,20)
+  const data=[null,{...row,characterId:'DA_Jax19'},build([a,b],100,40),
+    build([a,b,'DA_Missing'],500,220),build([a,b,c],100,101),
+    build([a,b,c],100,30,31),build([a,b,c],0,0),build([a,b,c],100,40.5),
+    {...row,totalChampionCount:99},{...row,winRate:.01},{...row,winCount:null}]
+  assert.deepEqual(normalizeBuilds({data},hero,gear),[])
+  assert.deepEqual(normalizeBuilds({data:[row],isError:true},hero,gear),[])
+  assert.deepEqual(normalizeBuilds(null,hero,gear),[])
 })
 

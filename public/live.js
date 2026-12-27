@@ -16,7 +16,12 @@ function syncedData(s){
     if(!rows.every(r=>Array.isArray(r)&&r.length===4&&Object.hasOwn(RECIPES,r[0])&&asPct(r[1])&&asPct(r[2])&&r[1]>=r[2]&&Number.isSafeInteger(r[3])&&r[3]>0))continue;
     accepted[name]=record;
   }
-  return {...s,gear:accepted};
+  const builds={};
+  for(const [name,rows] of Object.entries(s.builds||{})){
+    if(!Object.hasOwn(GEAR,name)||!Array.isArray(rows)||!rows.length||rows.length>2)continue;
+    if(rows.every(b=>b&&Number.isFinite(b.at)&&b.observedDuring===board.patch&&Array.isArray(b.items)&&b.items.length===3&&b.items.every(n=>Object.hasOwn(RECIPES,n))&&asPct(b.win)&&asPct(b.top4)&&b.win<=b.top4&&Number.isSafeInteger(b.games)&&b.games>0))builds[name]=rows;
+  }
+  return {...s,gear:accepted,builds};
 }
 function gearVersion(name){
   const r=networkState?.gear?.[name];
@@ -33,9 +38,10 @@ function displaySync(){
   const observed=Object.values(s.gear||{}).filter(g=>g.source==='opgg-item'&&g.observedDuring===b?.patch);
   const waitText=s.loading?'正在讀取統計':s.error==='season'?'新賽季需要更新英雄名單':s.error?'暫時無法取得完整統計':s.lastCheck?'尚未取得可核對的資料':'等待首次更新';
   const title=b?`${b.patch} · ${b.decks.length} 套陣容`:waitText;
-  const items=observed.length?`單件裝備 ${observed.length+count} / ${CHAMPS.length} 位 · 來源未標版號`:`同版裝備 ${count} / ${CHAMPS.length} 位`;
+  const combos=Object.keys(s.builds||{}).length;
+  const items=observed.length||combos?`裝備統計未標版號　單件 ${observed.length+count} 位 · 三件套 ${combos} 位`:`同版裝備 ${count} / ${CHAMPS.length} 位`;
   const dataNotice=b?`陣容更新於 ${stamp(b.at)}　${items}`:'目前使用 19.2b 備份 · 2026/12/27';
-  const hint=b&&s.error?' · 本次同步未完成，保留上次資料':s.progress?' · 裝備分批更新中':s.gearError?' · 缺少單件數據的英雄沿用前版':'';
+  const hint=b&&s.error?' · 本次同步未完成，保留上次資料':s.progress?' · 裝備分批更新中':s.gearError?' · 缺資料時沿用備份':'';
   el.innerHTML=`<div class="syncHead"><div><strong class="${b&&!s.error?'good':''}">${icon('chart')} ${title}</strong><span>${dataNotice}${hint}</span></div>
     <div class="syncActions">${b?tabs('syncMode',[['rank','版本排行'],['manual','攻略精選']],liveMode):''}<button class="link" data-do="readLatest" ${requesting?'disabled':''}>${icon('roll')} 重新讀取</button></div></div>`;
   const season=$('#seasonPatch');if(season)season.textContent=b?'統計 '+b.patch:'攻略 19.2b';
@@ -70,6 +76,7 @@ async function readCurrent(){
       if(old&&old.at>checked.board.at)throw Error('stale');
       networkState=checked;
       for(const [name,r] of Object.entries(checked.gear))GEAR[name].stats=r.rows;
+      for(const [name,g] of Object.entries(GEAR))g.builds=checked.builds[name]||[];
     }else if(!networkState?.board&&s&&!s.board){networkState={error:s.error,lastCheck:s.lastCheck}}
     else throw Error('schema');
   }catch{networkState={...(networkState||{}),error:'offline',loading:false}}

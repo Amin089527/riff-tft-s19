@@ -362,7 +362,7 @@ function gearCard(n,i,g){
   return `<button class="kitCard" data-do="gearItem" data-key="${esc(n)}" aria-pressed="${n===gearView.item}">
     <span class="kitRank">${['優先做','第二件','彈性位'][i]}</span>
     ${gearPic(n)}<b>${gearLabel(n)}</b>
-    <span class="kitPct">${d?'前四 '+per(d[1]):'查看配方'}</span></button>`;
+    <span class="kitPct">${d?'單件前四 '+per(d[1]):'查看配方'}</span></button>`;
 }
 function recipe(n,g){
   const r=RECIPES[n],d=gearData(g,n);
@@ -370,6 +370,21 @@ function recipe(n,g){
     <div class="pair">${r.parts.map(p=>`<span>${gearPic(p)}${p}</span>`).join('<i>＋</i>')}</div>
     <p>${r.effect}</p>
     ${d?`<div class="itemStats"><span>前四率<b>${per(d[1])}</b></span><span>吃雞率<b>${per(d[2])}</b></span><span>場次<b>${fmtGames(d[3])}</b></span></div>`:'<small>這件裝備缺少本英雄的可核對場次。</small>'}
+  </section>`;
+}
+function gearBuilds(g){
+  if(!g.builds?.length)return '';
+  const builds=g.builds.slice(0,2);
+  const imported=b=>`台北時間 ${stamp(b.at)} 取得`;
+  const sharedTime=builds.every(b=>b.at===builds[0].at);
+  return `<section class="gearBuilds" aria-label="三件套實戰統計">
+    <div class="buildTitle"><b>三件套實戰統計</b><small>OP.GG · 來源未標示版本</small></div>
+    ${builds.map((b,i)=>`<div class="buildRow">
+      <div class="buildNumbers"><strong>${i?'前四率較高':'最常見'}</strong><span>前四率 <b>${per(b.top4)}</b></span><span>吃雞率 <b>${per(b.win)}</b></span><span>${fmtGames(b.games)} 場</span></div>
+      <div class="buildItems">${b.items.map(n=>gearAction(n,'gearItem')).join('')}</div>
+      ${sharedTime?'':`<small>${imported(b)}</small>`}
+    </div>`).join('')}
+    <small>只計同時持有這三件裝備的對局。${sharedTime?imported(builds[0]):''}</small>
   </section>`;
 }
 function gearAdvice(c,g){
@@ -380,6 +395,7 @@ function gearAdvice(c,g){
     <div class="optionsG"><b>缺裝可換</b>${alt.map(n=>gearAction(n,'gearItem')).join('')}</div>
     ${playing.map(([x,items])=>`<div class="optionsG"><b>${x.name}</b>${items.map(n=>gearAction(n,'gearItem')).join('')}</div>`).join('')}
     <small class="kitHelp">點裝備看合成與效果。出裝順序是攻略建議，有徽章時先留一格。</small>
+    ${gearBuilds(g)}
     ${recipe(gearView.item,g)}
     <button class="link statLink" data-do="gearTab" data-key="rates">${icon('chart')} 比較 ${g.stats.length} 件裝備的勝率與配方</button>`;
 }
@@ -402,7 +418,7 @@ function gearBody(){
   const content=tab==='skills'?`<div class="stats"><div><small>一星生命</small><b>${c.hp}</b></div><div><small>初始 / 最大魔力</small><b>${c.mana}</b></div><div><small>攻擊距離</small><b>${c.range} 格</b></div></div>
     <h3>技能　<span class="count">${esc(c.spell)}</span></h3><p>${c.skill}</p>
     ${c.unlock?`<div class="suggest"><b>${icon('lock')} 解鎖條件</b>${c.unlock}</div>`:'<p class="note" style="margin-top:14px">一般商店英雄，無須解鎖。</p>'}`
-    :(tab==='rates'?gearRanking(g):gearAdvice(c,g))+`<div class="gearNotes"><a href="${esc(g.source)}" target="_blank" rel="noopener">${typeof gearVersion==="function"?gearVersion(name):"OP.GG 19.2b · 2026/12/27"}</a><br>以這位英雄持有單件裝備的對局統計，非三件套勝率。成績也受星等、陣容及取得裝備時間影響。${tab==='rates'?'僅列原表出現的常規合成裝。':''}</div>`;
+    :(tab==='rates'?gearRanking(g):gearAdvice(c,g))+`<div class="gearNotes">單件統計 · <a href="${esc(g.source)}" target="_blank" rel="noopener">${typeof gearVersion==="function"?gearVersion(name):"OP.GG 19.2b · 2026/12/27"}</a><br>單件統計只看這位英雄是否持有該裝備，其他兩格不限。成績也受星等、陣容及取得裝備時間影響。${tab==='rates'?'僅列原表出現的常規合成裝。':''}</div>`;
   return `<div class="gTabs">${tabs('gearTab',[['kit','出裝建議'],['rates','勝率比較'],['skills','技能與解鎖']],tab)}</div>${content}
     <div class="actions">${btn('lockOne','加入特性階梯','plus','primary',name)}${btn('pickOne','加入轉陣助手','swap','',name)}</div>
     ${links.length?`<h3>適用陣容</h3>${compLinks(links)}`:''}`;

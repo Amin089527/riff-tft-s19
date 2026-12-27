@@ -30,6 +30,20 @@ function mock(patch='19.3',gear=patch,group=false){
      return {patch:gear,data:group?[{...stats,items:['Shock','Tank','Sword']}]:rows}},
  });
 }
+test('a fresh item snapshot is retained while independent three-item results are added',async()=>{
+  const cat=Object.values(recipes).slice(0,4).map((r,i)=>({name:r.en,apiName:'DA_Example'+i}));
+  const hero=roster[0], single={patch:null,source:'opgg-item',observedDuring:'19.3',at:t,rows:Object.keys(recipes).slice(0,4).map(i=>[i,50,10,500])};
+  const remote=async()=>({itemIds:cat.map(k=>k.apiName),heroIds:[hero.key],has:()=>true,async call(name){
+    if(name==='tft_list_meta_decks')return {patch:'19.3',decks};
+    if(name==='tft_list_item_combinations')return {set:19,data:cat};
+    assert.equal(name,'tft_get_champion_item_build');
+    return {data:[{characterId:hero.key,itemNames:cat.slice(0,3).map(r=>r.apiName),itemCount:150,winCount:15,top4Count:75}]};
+  }});
+  const s=await advance({board:{patch:'19.3',decks},gearChecked:t,gear:{[hero.name]:single}},{time:t+3600000,connect:remote});
+  assert.equal(s.error,null);assert.equal(s.job,undefined);assert.deepEqual(s.gear[hero.name],single);
+  assert.equal(displayState(s).builds[hero.name][0].games,150);
+  assert.equal(displayState(s).builds[hero.name][0].win,10);
+});
 test('proceeds in batches, makes a new snapshot, avoids check before due',async()=>{
  let state=await advance({},{time:t,connect:mock()});
  assert.equal(state.error,null);
