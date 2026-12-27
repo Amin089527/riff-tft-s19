@@ -25,6 +25,7 @@ const server=http.createServer(async(req,res)=>{
     if(!['HEAD','GET'].includes(req.method))return end(405,'Read only');
     const path=new URL(req.url,'http://localhost').pathname;
     if(path==='/api/current.json')return end(200,JSON.stringify(displayState(state)),'application/json');
+    if(path==='/api/pairs.json'&&state.pairs)return end(200,JSON.stringify(state.pairs),'application/json');
     const file=path==='/'?'index.html':path.slice(1);
     if(!/^(?:(?:items|portraits)\/)?[A-Za-z0-9_-]+\.(js|html|css|png|jpg|webp|svg)$/.test(file))return end(404,'Not found');
     end(200,await readFile(new URL('./public/'+file,import.meta.url)),types[file.split('.').pop()]);
