@@ -35,7 +35,8 @@ const icon = id => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const esc = s => String(s??'').replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const short = n => ({'要不要來首安可曲':'安可','睿娜妲．格萊斯克':'睿娜妲','努努和威朗普':'努努','阿卡莉K/DA':'阿卡莉・K/DA','阿卡莉True Damage':'阿卡莉・TD'}[n]||n);
 const match = (query,...args) => query.trim().toLowerCase().split(/\s+/).every(part=>args.flat().join(' ').toLowerCase().includes(part));
-const findChamp = (c,q) => match(q,c.name,c.en,c.traits,c.role,c.spell,c.skill,short(c.name),c.traits.map(short),GEAR[c.name].kit.flatMap(n=>[n,gearLabel(n),RECIPES[n].en,...RECIPES[n].parts]));
+const champAliases = c => [c.name,short(c.name),c.en,...(c.name==='魔鬥凱薩'?['魔豆凱薩','魔斗凱薩','莫德凱撒','魔鬥凱撒']:[])];
+const findChamp = (c,q) => match(q,champAliases(c),c.traits,c.role,c.spell,c.skill,c.traits.map(short),GEAR[c.name].kit.flatMap(n=>[n,gearLabel(n),RECIPES[n].en,...RECIPES[n].parts]));
 const btn = (doIt,label,ico='',cl='',key='')=>`<button class="btn ${cl}" data-do="${doIt}" data-key="${esc(key)}">${ico?icon(ico):''}${label}</button>`;
 const ib = (doIt,label,ico,key='',cl='')=>`<button class="iconbtn ${cl}" data-do="${doIt}" data-key="${esc(key)}" title="${esc(label)}" aria-label="${esc(label)}">${icon(ico)}</button>`;
 const read = (key,otherwise)=>{try{return JSON.parse(localStorage.getItem('riff19.'+key))??otherwise}catch{return otherwise}};
@@ -399,7 +400,7 @@ function gearAdvice(c,g){
     <small class="kitHelp">點裝備看合成與效果。出裝順序是攻略建議，有徽章時先留一格。</small>
     ${gearBuilds(g)}
     ${recipe(gearView.item,g)}
-    ${btn('gearFrom','用'+gearLabel(gearView.item)+'找搭配','shield','gearFrom',gearView.item)}
+    ${btn('heroOwned','已有'+gearLabel(gearView.item)+'，查另外兩件','shield','gearFrom',gearView.item)}
     <button class="link statLink" data-do="gearTab" data-key="rates">${icon('chart')} 比較 ${g.stats.length} 件裝備的勝率與配方</button>`;
 }
 function gearRanking(g){
@@ -432,6 +433,11 @@ function champion(n,focus){
   gearView={name:n,item:focus&&RECIPES[focus]?focus:g.kit[0],tab:'kit',sort:1,part:'',expanded:''};
   pop('英雄詳情',`<div class="row">${portrait(n,false,true)}<div><h2>${n}</h2><div class="muted">${c.en}</div><span class="cost" style="--cc:${colors[c.cost]}">${icon('coin')} ${c.cost} 費</span>　${c.role}</div></div>
     <div class="pills" style="margin-top:12px">${c.traits.map(t=>traitBtn(t)).join('')}</div>
+    <section class="heroGear">
+      <div><b>我有的裝備</b><small>選一件，看${esc(short(n))}再配哪兩件吃雞率最高</small></div>
+      ${btn('heroEmblem','選轉職徽章','shield','primary',n)}
+      ${btn('heroItem','選一般成裝','sword','',n)}
+    </section>
     <div id="gearPanel">${gearBody()}</div>`);
 }
 

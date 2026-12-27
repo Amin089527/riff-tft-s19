@@ -133,6 +133,46 @@ function runTests(){
   location.hash='#'+pairAddress(['竊賊手套']);renderPage();
   assert.equal(pairState.mode,'holders');assert.ok(main.innerHTML.includes('隨機給予'));
   console.log('Checked gear combinations, double items, exact conditional samples, sorting, emblem and hero restrictions.');
+
+  // Synthetic records deliberately separate win rate, top-four rate and raw small-sample leaders.
+  const hero='魔鬥凱薩',slayer='@殺戮者',blade='鬼索的狂暴之刃',gem='寶石手套';
+  pairData={at:123456,observedDuring:'19.3b',heroes:{
+    [hero]:[[a,slayer,b,100,60,25],[blade,a,slayer,500,400,100],[slayer,gem,b,10,9,7],[a,b,gem,400,320,200]],
+    '妮可':[[a,b,slayer,900,800,720]]
+  }};
+  pairState.readAt=Date.now();
+  const visitSelection=(items,selectedHero=hero)=>{
+    // The location mock, unlike a browser, doesn't prepend '#' or fire hashchange.
+    if(!location.hash.startsWith('#'))location.hash='#'+location.hash;
+    assert.equal(location.hash,'#'+pairAddress(items,selectedHero));
+    renderPage();
+    assert.equal(pairState.hero,selectedHero);
+    assert.deepEqual([...pairState.owned],items);
+    assert.ok(pairState.results.every(r=>r.name===selectedHero));
+    verify(main.innerHTML);verify($('#pairResults').innerHTML);
+  };
+  assert.equal(pairAddress([slayer],hero),'gear?h=DA_Mordekaiser19&i='+encodeURIComponent(slayer));
+  assert.equal(pairAddress([slayer],''),'gear?i='+encodeURIComponent(slayer));
+  assert.ok(findChamp(who[hero],'魔豆凱薩'));
+  champion(hero);
+  assert.ok(modal.innerHTML.includes('data-do="heroEmblem"')&&modal.innerHTML.includes('data-do="heroItem"'));
+  actions.heroEmblem(hero);pairState.q='殺戮轉';pairChooser();
+  assert.ok($('#pairPickList').innerHTML.includes('殺戮者徽章'));
+  actions.pairPick(slayer);visitSelection([slayer]);
+  assert.equal(pairState.min,100);assert.equal(pairState.results.length,2);
+  assert.equal(pairState.results[0].win,25);assert.deepEqual([...pairState.results[0].rest],[a,b]);
+  assert.ok($('#pairResults').innerHTML.includes('小樣本'));
+  actions.pairAny();assert.equal(pairState.results[0].games,10);
+  assert.equal(pairState.results[0].win,70);
+  actions.pairLock(a);visitSelection([slayer,a]);
+  assert.equal(pairState.results.length,2);
+  assert.deepEqual(pairState.results.map(r=>r.rest.join('')),[b,blade]);
+  actions.pairRemove('1');visitSelection([slayer]);
+  actions.pairQuick(a);visitSelection([a]);
+  assert.equal(pairState.results[0].win,50);
+  location.hash='#'+pairAddress([slayer],'伊莉絲');visitSelection([slayer],'伊莉絲');
+  assert.equal(pairState.results.length,0);
+  console.log('Checked champion-first entry, aliases, shared links, exact remaining slots and empty results.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
 const scripts=['roster','meta','solver','app','live','pairs'].map(readJS).join('\n');
