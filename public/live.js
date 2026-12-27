@@ -11,7 +11,8 @@ function syncedData(s){
   const accepted={};
   for(const [name,record] of Object.entries(s.gear||{})){
     const {rows,at,patch}=record;
-    if(!Object.hasOwn(GEAR,name)||!validPatch(patch)||!Number.isFinite(at)||!Array.isArray(rows)||rows.length<3)continue;
+    const measured=patch===null&&record.source==='opgg-item'&&validPatch(record.observedDuring);
+    if(!Object.hasOwn(GEAR,name)||(!validPatch(patch)&&!measured)||!Number.isFinite(at)||!Array.isArray(rows)||rows.length<3)continue;
     if(!rows.every(r=>Array.isArray(r)&&r.length===4&&Object.hasOwn(RECIPES,r[0])&&asPct(r[1])&&asPct(r[2])&&r[1]>=r[2]&&Number.isSafeInteger(r[3])&&r[3]>0))continue;
     accepted[name]=record;
   }
@@ -20,6 +21,7 @@ function syncedData(s){
 function gearVersion(name){
   const r=networkState?.gear?.[name];
   const later=networkState?.board?.patch;
+  if(r?.source==='opgg-item'&&r.patch===null)return (r.observedDuring===later?'':'上次資料 · ')+'OP.GG 單件統計 · 來源未標版號 · '+stamp(r.at)+' 台北時間';
   if(!r)return `${later&&later!=='19.2b'?'此英雄仍用前版數據 · ':''}OP.GG 19.2b · 全球積分對戰 · 全牌階 · 2026/12/27`;
   return `${r.patch!==later?'前版數據 · ':''}OP.GG ${r.patch} · ${stamp(r.at)} 台北時間`;
 }
@@ -28,9 +30,11 @@ function displaySync(){
   if(!el)return;
   const s=networkState||{},b=s.board;
   const count=Object.values(s.gear||{}).filter(g=>g.patch===b?.patch).length;
+  const observed=Object.values(s.gear||{}).filter(g=>g.source==='opgg-item'&&g.observedDuring===b?.patch);
   const waitText=s.loading?'正在讀取統計':s.error==='season'?'新賽季需要更新英雄名單':s.error?'暫時無法取得完整統計':s.lastCheck?'尚未取得可核對的資料':'等待首次更新';
   const title=b?`${b.patch} · ${b.decks.length} 套陣容`:waitText;
-  const dataNotice=b?`陣容更新於 ${stamp(b.at)}　同版裝備 ${count} / ${CHAMPS.length} 位`:'目前使用 19.2b 備份 · 2026/12/27';
+  const items=observed.length?`單件裝備 ${observed.length+count} / ${CHAMPS.length} 位 · 來源未標版號`:`同版裝備 ${count} / ${CHAMPS.length} 位`;
+  const dataNotice=b?`陣容更新於 ${stamp(b.at)}　${items}`:'目前使用 19.2b 備份 · 2026/12/27';
   const hint=b&&s.error?' · 本次同步未完成，保留上次資料':s.progress?' · 裝備分批更新中':s.gearError?' · 缺少單件數據的英雄沿用前版':'';
   el.innerHTML=`<div class="syncHead"><div><strong class="${b&&!s.error?'good':''}">${icon('chart')} ${title}</strong><span>${dataNotice}${hint}</span></div>
     <div class="syncActions">${b?tabs('syncMode',[['rank','版本排行'],['manual','攻略精選']],liveMode):''}<button class="link" data-do="readLatest" ${requesting?'disabled':''}>${icon('roll')} 重新讀取</button></div></div>`;

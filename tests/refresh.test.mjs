@@ -1,12 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advance,displayState} from '../lib/refresh.mjs';
+import {advance,displayState,measuredRows} from '../lib/refresh.mjs';
 import {connect,decode,unwrap} from '../lib/opgg.mjs';
 import {roster,recipes} from '../lib/catalog.mjs';
 const t=Date.parse('2026-12-27T00:00Z');
 const stats={games:500,top4Rate:'55.6%',winRate:'17.8%'};
 const decks=Array.from({length:3},(_,i)=>({...stats,name:'deck'+i,units:roster.slice(i,i+6).map(c=>c.key),avgPlace:4.17}));
 const rows=Object.keys(recipes).slice(0,6).map(itemName=>({itemName,...stats}));
+test('single item observations retain their own version status and verify counts',async()=>{
+  const x={characterId:roster[0].key,totalCount:3003,top4Count:1800,winCount:400,winRate:0.1332,top4Rate:0.5994,avgPlacement:3.9};
+  assert.deepEqual(measuredRows([x]),[[roster[0].name,59.9401,13.32,3003]]);
+  for(const change of [{itemNames:['a','b','c']},{patch:'19.3'},{top4Count:4},{totalCount:0},{characterId:'other'},{winRate:0.7}]){
+    assert.deepEqual(measuredRows([{...x,...change}]),[]);
+  }
+  const cat=Object.values(recipes).slice(0,4).map((r,i)=>({name:r.en,apiName:'DA_Example'+i}));
+  const remote=async()=>({itemIds:cat.map(k=>k.apiName),has:()=>true,async call(name){
+    if(name==='tft_list_meta_decks')return {patch:'19.3',decks};
+    if(name==='tft_list_item_combinations')return {set:19,data:cat};
+    return [x];
+  }});
+  const s=await advance({},{time:t,connect:remote});
+  const info=s.gear[roster[0].name];
+  assert.equal(info.patch,null);assert.equal(info.observedDuring,'19.3');assert.equal(info.rows.length,4);
+});
 function mock(patch='19.3',gear=patch,group=false){
  return async()=>({
    has:k=>k==='tft_get_champion_item_build',
