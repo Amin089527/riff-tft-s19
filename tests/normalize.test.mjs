@@ -11,6 +11,12 @@ const roster=[
 ]
 const recipes={'精進之矛':{en:'Spear of Shojin'},'寶石手套':{en:'Jeweled Gauntlet'}}
 const pair={top_4_rate:'57.3%',win_rate:'19.0%',games:'429,149'}
+test('OP.GG localized decks with nested stat labels and core units',()=>{
+  const units=roster.slice(0,3).map((c,i)=>({key:c.key,isCore:i===1,items:i===1?['item']:[]}))
+  const label={avgPlacement:'4.22',top4Rate:'53.1%',winRate:'14.3%',compsCount:'2,345'}
+  const out=normalizeDecks({data:[{name:{en_US:'Example'},stat:{label},units}],metadata:{patch:'19.2b'}},roster)
+  assert.deepEqual(out,{patch:'19.2b',decks:[{name:'Example',units:['賈克斯','阿璃','凱莎'],avg:4.22,top4:53.1,win:14.3,games:2345,carry:'阿璃'}]})
+})
 test('summary statistics never replace or suppress individual item measurements',()=>{
   const items=[{item:'Shojin',top4:0.55,win:0.17,games:257},{item:'JG'}]
   for(const group of [{summary:pair,items},{data:{...pair,items}}]){
