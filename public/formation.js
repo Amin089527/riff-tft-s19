@@ -190,7 +190,7 @@ function formPicture(step,selected,mirrored,key){
 
 function formItem(n,item,full=false){
   const label=esc(pairName(item)),badge=item.startsWith('@');
-  return `<button class="foItem${full?' full':''}" data-do="formRecipe" data-key="${esc(n+'|'+item)}" title="${label}" aria-label="${esc(n)}的${label}，查看${badge?'特性':'配方'}">${pairPic(item)}${full?`<span>${label}</span>`:''}</button>`;
+  return `<button class="foItem${full?' foNamed':''}" data-do="formRecipe" data-key="${esc(n+'|'+item)}" title="${label}" aria-label="${esc(n)}的${label}，查看${badge?'特性':'配方'}">${pairPic(item)}${full?`<span>${label}</span>`:''}</button>`;
 }
 
 function formCoord(step,n,flip){
@@ -208,7 +208,7 @@ function formBody(state){
   const mark=(n)=>`<button data-do="formFocus" data-key="${key}|${n}" class="foWho" aria-label="在棋盤標出${n}" aria-pressed="${selected===n}">
     ${portrait(n)}<span><b>${esc(short(n))}</b><small>${formCoord(step,n,flip)}</small></span></button>`;
   const list=order.map(n=>`<div class="foUnit${n===selected?' on':''}">${mark(n)}
-    <span class="foRole${n===step.holder?' primary':n===step.tank?' shield':''}">${formPriority(step,n)}</span>
+    <span class="foRole${n===step.holder?' foMain':n===step.tank?' shield':''}">${formPriority(step,n)}</span>
     <div class="foItems">${gear[n].map(item=>formItem(n,item)).join('')}</div></div>`).join('');
   const stages=steps.map(s=>`<button data-do="formLevel" data-key="${key}|${s.level}" aria-label="${s.level} 人口${s.level===cap?' 成形':s.level>cap?' 延伸試擺':''}" aria-pressed="${s.level===level}" class="${s.level>cap?'foExtra':s.level===cap?'foCap':''}">${s.level}</button>`).join('');
   return `<div class="bar foHeading"><h3>${icon('grid')} 站位與配裝</h3><button class="foFlip" data-do="formFlip" data-key="${key}" aria-pressed="${flip}">${icon('swap')} 左右換邊</button></div>
@@ -254,7 +254,7 @@ function formRecipe(k){
   const [name,item]=k.split('|');
   if(!Object.hasOwn(who,name)||!pairKnown(item))return;
   if(item.startsWith('@')){traitDetail(item.slice(1));return}
-  pop(esc(name)+' · '+esc(pairName(item)),recipe(item,GEAR[name]));
+  pop(esc(name)+' · '+esc(pairName(item)),recipe(item,GEAR[name])+'<p class="note">此處為'+esc(name)+'持有這一件裝備的統計，其他兩格和陣容不限。</p>');
 }
 
 Object.assign(actions,{

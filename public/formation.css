@@ -59,9 +59,9 @@
 .foItem{justify-content:center;flex:none}
 .foItem .gpic,.foItem .pairBadge{width:30px;height:30px;border-radius:6px;flex:none}
 .foItem:hover .gpic,.foItem:hover .pairBadge{outline:1px solid var(--brand)}
-.foItem.full{font-size:.79rem;gap:6px;padding:4px 8px 4px 4px;border-radius:8px;border:1px solid #3b465d;background:#141a28}
-.foItem.full:hover{border-color:var(--brand)}
-.foItem.full .gpic,.foItem.full .pairBadge{width:25px;height:25px}
+.foItem.foNamed{font-size:.79rem;gap:6px;padding:4px 8px 4px 4px;border-radius:8px;border:1px solid #3b465d;background:#141a28}
+.foItem.foNamed:hover{border-color:var(--brand)}
+.foItem.foNamed .gpic,.foItem.foNamed .pairBadge{width:25px;height:25px}
 .foRoster{border:1px solid var(--fo-line);border-radius:12px;background:#141b2a}
 .foRoster>.bar{padding:10px 12px;gap:5px;font-size:.9rem}
 .foUnit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:8px 10px;border-top:1px solid #2b3347}
@@ -73,7 +73,7 @@
 .foWho b{font-size:.84rem;line-height:1.4;overflow-wrap:anywhere}
 .foWho small{font-size:.72rem;font-variant-numeric:tabular-nums}
 .foRole{font-size:.72rem;color:#b7bfd5;white-space:nowrap}
-.foRole.primary{color:#ffd087}
+.foRole.foMain{color:#ffd087}
 .foRole.shield{color:#9ed0ff}
 .foAdvice{align-items:flex-start;gap:9px;font-size:.86rem;line-height:1.7;margin:14px 0 7px;color:#e0d6fb}
 .foAdvice svg{width:17px;height:17px;margin-top:3px;flex:none;color:#bfa5fe}
