@@ -375,7 +375,8 @@ function recipe(n,g){
 }
 function gearBuilds(g){
   if(!g.builds?.length)return '';
-  const builds=g.builds.slice(0,2);
+  const builds=g.builds.filter(b=>!b.items.includes('竊賊手套')).slice(0,2);
+  if(!builds.length)return '';
   const imported=b=>`台北時間 ${stamp(b.at)} 取得`;
   const sharedTime=builds.every(b=>b.at===builds[0].at);
   return `<section class="gearBuilds" aria-label="三件套實戰統計">

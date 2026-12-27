@@ -127,7 +127,11 @@ function runTests(){
   location.hash='#'+pairAddress([e,a]);renderPage();
   assert.equal(pairState.results.length,2);
   assert.ok(pairState.results.every(r=>r.rest.length===1&&r.rest[0]===b));
-  actions.pairPivot('菲艾');assert.deepEqual([...pEmblems],['保鑣']);assert.deepEqual([...picked],['菲艾']);
+  actions.pairPivot(pairState.results.findIndex(r=>r.name==='菲艾'));assert.deepEqual([...pEmblems],['保鑣']);assert.deepEqual([...picked],['菲艾']);
+  actions.pairFocus('$3');assert.equal(pairState.results.length,1);assert.equal(pairState.results[0].name,'妮可');
+  assert.equal(pairRows({heroes:{'菲艾':[[a,b,'竊賊手套',100,80,20]]}},[a]).length,0);
+  location.hash='#'+pairAddress(['竊賊手套']);renderPage();
+  assert.equal(pairState.mode,'holders');assert.ok(main.innerHTML.includes('隨機給予'));
   console.log('Checked gear combinations, double items, exact conditional samples, sorting, emblem and hero restrictions.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
