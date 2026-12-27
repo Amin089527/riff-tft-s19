@@ -1,0 +1,74 @@
+name: Publish RIFF
+on:
+  push:
+    branches: [main]
+    paths: ['RIFF-S19-GitHub-Pages.zip', 'public/**', 'scripts/**', 'lib/**', 'tests/**']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: riff-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Locate the website source
+        id: source
+        run: |
+          if [ -f RIFF-S19-GitHub-Pages.zip ] && [ ! -f scripts/pages.mjs ]; then
+            unzip -q -o RIFF-S19-GitHub-Pages.zip
+          fi
+          if [ -f scripts/pages.mjs ]; then
+            echo 'ready=yes' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v6
+        if: steps.source.outputs.ready == 'yes'
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify website
+        if: steps.source.outputs.ready == 'yes'
+        run: |
+          node scripts/build.mjs
+          node --test
+      - uses: actions/configure-pages@v5
+        if: steps.source.outputs.ready == 'yes'
+        id: pages
+      - uses: actions/cache/restore@v6
+        if: steps.source.outputs.ready == 'yes'
+        with:
+          path: .cache/state.json
+          key: riff-19-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            riff-19-v1-
+      - name: Read OP.GG and retain usable statistics
+        if: steps.source.outputs.ready == 'yes'
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: node scripts/pages.mjs
+      - uses: actions/cache/save@v6
+        if: hashFiles('.cache/state.json') != ''
+        continue-on-error: true
+        with:
+          path: .cache/state.json
+          key: riff-19-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.source.outputs.ready == 'yes'
+        with:
+          path: public
+      - name: Publish
+        if: steps.source.outputs.ready == 'yes'
+        id: deployment
+        uses: actions/deploy-pages@v4
