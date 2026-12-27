@@ -111,6 +111,7 @@ async function fetchPairs(){
 function showPairs(){
   if(view!=='gear'){go('gear');return}
   const p=pairState, query=new URLSearchParams(location.hash.split('?')[1]||'');
+  p.planKey='';p.plan=null;
   const hero=CHAMPS.find(c=>c.key===query.get('h'))?.name||'';
   const selected=query.getAll('i');
   if((query.has('h')&&!hero)||selected.length>2||!selected.every(pairKnown)){
@@ -122,7 +123,7 @@ function showPairs(){
   p.owned=gloves?['竊賊手套']:p.example?['@保鑣']:selected;
   p.mode=gloves?'holders':'sets';p.limit=10;p.hero=hero;p.sort='win';p.min=100;p.autoMin=!!hero;p.moreBadges=false;p.results=[];
   const shortcuts=['@殺戮者','@保鑣','@奧術大師','精進之矛','嗜血者','鬼索的狂暴之刃','寶石手套'].filter(n=>!pairIntrinsic(hero,n));
-  main.innerHTML=pageHead(hero?esc(hero)+'的配裝':'配裝查詢',hero?'已鎖定英雄。選一件查另外兩件，選兩件查最後一格。':'先選英雄，再選手上的轉職或成裝。也可以直接選裝備，比較誰最適合拿。',p.owned.length?btn('pairShare','複製配裝連結','copy'):'')+
+  main.innerHTML=pageHead(hero?esc(hero)+'的配裝':'配裝查詢',hero?'選一件查另外兩件，選兩件查最後一格。下方可比較陣容和前中期過渡。':'先選英雄，再選手上的轉職或成裝。也可以直接選裝備，比較誰最適合拿。',p.owned.length?btn('pairShare','複製配裝連結','copy'):'')+
     '<div class="pairWrap"><aside class="panel pairAside">'+pairHeroSlot()+
     '<div class="bar"><h2>我手上的裝備</h2>'+(hero?'<button class="link" data-do="champ" data-key="'+esc(hero)+'">英雄詳情</button>':'<button class="link" data-do="pairClear">保鑣範例</button>')+'</div>'+
     (p.owned.length?
@@ -171,14 +172,14 @@ function pairBest(r,all,key){
   const note=raw[p.sort]>r[p.sort]?'<button class="pairRaw" data-do="pairAny"><b>'+(raw.games<100?'小樣本':'不限場次')+'</b> '+raw.rest.map(pairName).map(esc).join(' ＋ ')+' 的'+key+'為 '+per(raw[p.sort])+'，僅 '+fmtGames(raw.games)+' 場。<span>看所有場次</span></button>':'';
   return '<section class="pairBest"><div class="bar"><b>'+esc(r.name)+(r.rest.length===2?'再補這兩件':'最後一格補這件')+'</b><span>'+caption+' · '+label+'</span></div>'+
    '<div class="pairFinish">'+r.rest.map(pairCell).join('<i>＋</i>')+'</div>'+
-   '<div class="pairScore"><b>吃雞率 '+per(r.win)+'</b><span>前四率 '+per(r.top4)+'</span><span>'+fmtGames(r.games)+' 場</span>'+(r.games<100?'<strong>小樣本，排名容易波動</strong>':'')+'</div>'+note+'</section>';
+   '<div class="pairScore"><b>吃雞率 '+per(r.win)+'</b><span>前四率 '+per(r.top4)+'</span><span>'+fmtGames(r.games)+' 場</span>'+(r.games<100?'<strong>小樣本，排名容易波動</strong>':'')+'<button class="toRanking" data-do="allBuilds">看配裝排名'+icon('down')+'</button></div>'+note+'</section>';
 }
 function drawPairs(){
   const p=pairState, box=$('#pairResults');
   if(!box||view!=='gear')return;
   if(!p.owned.length){box.innerHTML='<div class="panel pairWait">選擇一件已持有的裝備，查看搭配排名。</div>';return}
   if(!pairData){
-    box.innerHTML=pairFailed?empty('暫時讀不到配裝統計，請稍後再試。','pairRefresh','重試'):'<div class="panel pairWait">正在讀取 OP.GG 配裝統計…</div>';return;
+    box.innerHTML=(pairFailed?empty('暫時讀不到配裝統計，請稍後再試。','pairRefresh','重試'):'<div class="panel pairWait">正在讀取 OP.GG 配裝統計…</div>')+planBlock();return;
   }
   const first=p.owned[0], single=p.owned.length===1, singleTitle=first.startsWith('@')?'徽章持有者':'單件持有者';
   const holders=single?pairHolders(first):[];
@@ -209,13 +210,14 @@ function drawPairs(){
     const intrinsic=p.hero&&!byCost&&p.owned.some(n=>n.startsWith('@')&&who[p.hero].traits.includes(n.slice(1)));
     let reason=data.length?'沒有達到門檻的組合。最多只有 '+fmtGames(Math.max(...data.map(r=>r.games)))+' 場。':intrinsic?'這位英雄已經有該特性，無法再戴同一枚徽章。':'OP.GG 沒有收錄符合這些條件的配裝。';
     const help=data.length?btn('pairAny','看所有場次','chart'):locked?btn('pairOpen','改選裝備','swap','',single?'0':'1'):p.hero?btn('pairFocus','查看其他英雄','users','',''):!single?btn('pairRemove','只保留第一件','minus','','1'):canCompare&&sets?btn('pairMode','看誰適合拿','users','','holders'):btn('pairOpen','改選裝備','swap','','0');
-    html+='<div class="panel pairNone"><h3>'+reason+'</h3>'+help+'</div>';
+    html+='<div class="panel pairNone"><h3>'+reason+'</h3>'+help+'</div>'+planBlock();
   }else{
     const r=ranked[0], key=criteria.find(x=>x[0]===p.sort)[1];
     const stat=p.sort==='games'?fmtGames(r.games)+' 場':per(r[p.sort]);
     const label=p.owned.map(pairName).join(' ＋ ');
     const rec=r.rest?'再補 <b>'+r.rest.map(pairName).map(esc).join(' ＋ ')+'</b>':gloves?'另外兩件會隨機變動':'其他裝備不限';
     html+=locked&&sets?pairBest(r,data,key):'<section class="pairTip">'+icon('spark')+'<div><span>'+(r.games<100?'小樣本參考':'符合條件中'+key+'最高')+'</span><p>'+esc(label)+' 給 <b>'+esc(r.name)+'</b>，'+rec+'。'+key+' <strong>'+stat+'</strong></p></div></section>';
+    if(locked)html+=planBlock()+'<div class="bar allBuilds" id="allBuilds"><h2>'+(sets?'配裝排名':'單件成績')+'</h2><small>裝備統計未標示版號</small></div>';
     html+='<div class="pairList">'+ranked.slice(0,p.limit).map(pairLine).join('')+'</div>';
     if(ranked.length>p.limit)html+=btn('pairNext','再看 '+Math.min(10,ranked.length-p.limit)+' 組','down','pairNext');
   }
@@ -232,7 +234,7 @@ Object.assign(actions,{
   updatePairs(){
     if(view!=='gear'||pairLoading)return;
     if(networkState?.pairTime>pairData?.at)void fetchPairs();
-    else if(pairData)drawPairs();
+    else drawPairs();
   },
   gearPage:showPairs,gearFrom:n=>pairChoose([n],''),pairInfo,pairHeroPicker,
   heroEmblem:name=>pairOpen(0,name,'badge'),
@@ -263,6 +265,7 @@ Object.assign(actions,{
     pairState.hero=n;pairState.mode=pairState.owned[0]==='竊賊手套'?'holders':'sets';pairState.limit=10;drawPairs();
   },
   pairNext(){pairState.limit+=10;drawPairs()},
+  allBuilds(){$('#allBuilds')?.scrollIntoView({block:'start'})},
   pairAny(){pairState.min=1;pairState.autoMin=false;pairState.limit=10;drawPairs()},
   pairPivot(i){
     const result=pairState.results[Number(i)];

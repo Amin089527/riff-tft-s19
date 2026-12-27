@@ -1,0 +1,70 @@
+.planCard{--edge:#354454;--accent:#76dfc0;--tint:#a6b4ca;
+  margin:16px 0 24px;background:linear-gradient(140deg,#172b30 0,#171e2b 28%,#161a27 68%);
+  border:1px solid var(--edge);border-radius:15px;padding:20px 22px;scroll-margin-top:92px}
+.planCard small,.routeScope,.allBuilds small{color:var(--tint,var(--muted));font-size:.8rem;line-height:1.65;font-weight:500}
+.routeTop{gap:14px;align-items:center}
+.routeMark,.routeScore,.routeEffect p,.routeChoices,.routeChoices button{display:flex;align-items:center}
+.routeMark{gap:7px;color:var(--accent);font-size:.84rem;font-weight:700}
+.routeMark svg,.routeEffect svg,.routeEffect img{height:18px;width:18px;flex:none}
+.routeTop h2{font-size:1.37rem;margin:3px 0;line-height:1.4;color:#f8faff;overflow-wrap:anywhere}
+.routeScore{gap:clamp(18px,2.6vw,42px);margin-right:6px;font-variant-numeric:tabular-nums}
+.routeScore span{font-size:.78rem;color:var(--tint)}
+.routeScore b{display:block;font-size:1.14rem;color:#e8eefa;margin-top:3px}
+.routeScore span:first-child b{color:var(--accent)}
+.routeScope{margin:12px 0 17px}
+.planCard .portraits{gap:10px 12px}
+.planCard .routeFinal{margin:0 0 16px;gap:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr))}
+.planCard .unit{width:100%;max-width:61px}
+.planCard .routeFinal .unit{justify-self:center}
+.planCard .unit .uname{font-size:.77rem;white-space:normal;overflow-wrap:anywhere;color:#d1d8e9}
+.planCard .routeTraits{margin:0 0 12px;gap:6px}
+.routeTraits .tag{font-size:.78rem;padding:4px 7px;min-height:27px}
+.routeTraits .tag svg{height:15px;width:15px}
+.routeEffect{background:#10242899;color:#c7d7e1;line-height:1.65;font-size:.87rem;border:1px solid #2d4850;border-radius:10px;padding:10px 12px}
+.routeEffect p{gap:9px}.routeEffect p+p{margin-top:6px}
+.routeEffect b,.routeEffect svg{color:var(--accent)}
+.routeChoices{flex-wrap:wrap;gap:7px;margin-top:14px}
+.routeChoices small{margin-right:4px}
+.routeChoices button{gap:8px;font-size:.8rem;color:#c7cfe1;background:#202739;border:1px solid #354057;border-radius:8px;padding:7px 10px;min-height:35px}
+.routeChoices button span{overflow-wrap:anywhere}
+.routeChoices button b{color:#dfe5f9;font-variant-numeric:tabular-nums}
+.routeChoices button:hover,.routeChoices button[aria-pressed=true]{color:#cbffef;background:#173238;border-color:#3d8378}
+.routeChoices button[aria-pressed=true] b{color:var(--accent)}
+.routeTitle{margin:18px 0 0;padding:17px 0 0;border-top:1px solid var(--edge);gap:6px}
+.routeTitle h3,.allBuilds h2{font-size:1.06rem}
+.routeStep{display:grid;grid-template-columns:72px minmax(0,1fr);gap:18px;margin-top:17px;position:relative}
+.routePhase{position:relative;padding-left:19px}
+.routePhase b{color:#e1d5ff;font-size:.92rem}
+.routePhase small{display:block;margin-top:1px}
+.routePhase:before{content:"";position:absolute;width:8px;height:8px;top:7px;left:1px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px #9e70ff15}
+.routeStep:last-child .routePhase:before{background:var(--accent)}
+.routeStep:not(:last-child) .routePhase:after{content:"";position:absolute;left:4px;border-left:1px solid #41425c;top:21px;bottom:-18px}
+.routeBody p{font-size:.91rem;line-height:1.75;color:#d7dbea}
+.routeBody small{display:block;margin-top:4px;color:#ffe1a8}
+.planCard .routeFaces{gap:9px;margin-bottom:8px}
+.planCard .routeFaces .unit{width:48px}
+.planCard .routeFaces .avatar{width:36px;border-radius:6px}
+.routeEnd{border-top:1px solid #2e3547;margin-top:18px;padding-top:14px;gap:10px}
+.routeEnd .btn{font-size:.83rem;padding:7px 11px;min-height:35px}
+.allBuilds{scroll-margin-top:92px;gap:8px;margin:19px 0 12px}
+.pairBest .toRanking{margin-left:auto;color:#c4afff;font-size:.83rem;display:flex;align-items:center;gap:5px}
+.pairBest .toRanking svg{height:15px;width:15px}
+@media(max-width:1150px){.planCard{padding:17px}.planCard .routeFinal{gap:9px;grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}}
+@media(max-width:710px){
+  .planCard{padding:15px}.routeTop h2{font-size:1.17rem}
+  .planCard .routeFinal{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 7px}
+  .planCard .routeFinal .unit{max-width:52px}
+  .routeTop,.routeTitle{gap:7px}
+  .routeScore{margin:4px 0 0;width:100%;justify-content:space-between;gap:10px}
+  .routeScore b{font-size:1.04rem}
+  .routeChoices small{flex-basis:100%}
+  .routeStep{grid-template-columns:minmax(0,1fr);gap:8px}
+  .routePhase{display:flex;align-items:center;gap:9px}.routePhase small{margin:0}
+  .routeStep .routePhase:after{display:none}
+  .planCard .routeFaces{gap:7px;display:grid;grid-template-columns:repeat(auto-fit,minmax(39px,1fr))}
+  .planCard .routeFaces .unit{max-width:100%;width:47px}
+  .planCard .unit .uname{font-size:.735rem}
+  .routeBody p{font-size:.86rem}.routeEffect p{align-items:flex-start}.routeEffect svg{margin-top:3px}
+  .routeEnd .btn{width:100%}.pairBest .toRanking{margin:0}
+}
+@media(max-width:380px){.planCard{padding:12px}.planCard .routeFinal{grid-template-columns:repeat(4,minmax(0,1fr))}.planCard .routeFaces{grid-template-columns:repeat(3,minmax(0,1fr))}}

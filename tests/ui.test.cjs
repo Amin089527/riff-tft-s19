@@ -173,9 +173,78 @@ function runTests(){
   location.hash='#'+pairAddress([slayer],'伊莉絲');visitSelection([slayer],'伊莉絲');
   assert.equal(pairState.results.length,0);
   console.log('Checked champion-first entry, aliases, shared links, exact remaining slots and empty results.');
+
+  // These figures are synthetic whole-deck statistics, independent of the item samples above.
+  const dance=COMPS.find(c=>c.id==='morde-dance');
+  const variant=(name,win,top4,games,replace,withUnit)=>({
+    name,win,top4,games,avg:4,carry:replace===hero?withUnit:hero,
+    units:dance.units.map(n=>n===replace?withUnit:n)
+  });
+  const unrelated=variant('沒有指定英雄',65,80,2100,hero,'吶兒');
+  const decks=[
+    unrelated,
+    variant('零位殺戮者',51,78,3000,'維爾戈','吶兒'),
+    variant('殺戮者未升階',42,71,2000,'歐拉夫','卡蜜兒'),
+    variant('小樣本',35,62,99,'蓋倫','斯溫'),
+    variant('前四較高',19,75,2500,'蓋倫','吶兒'),
+    variant('同吃雞率',20,57,1000,'蓋倫','安妮'),
+    variant('同吃雞與前四率',20,61,100,'蓋倫','凱爾'),
+    variant('有升階的首選',20,61,500)
+  ];
+  const liveBoard={patch:'19.2b',at:123456,decks};
+  const plan=planCandidates(hero,[slayer],liveBoard,[]);
+  assert.equal(plan.source,'live');
+  const firstPlan=plan.rows[0],change=firstPlan.changes[0];
+  assert.equal(firstPlan.deck.name,'有升階的首選');
+  assert.equal(firstPlan.deck.win,20);
+  assert.deepEqual([change.name,change.before,change.after,change.up,change.active],['殺戮者',1,2,true,true]);
+  assert.equal(planCandidates(hero,[blade,slayer],liveBoard,[]).rows[0].deck.name,firstPlan.deck.name);
+  assert.equal(planCandidates(hero,[blade],liveBoard,[]).rows[0].deck.name,'零位殺戮者');
+  assert.equal(planCandidates(hero,['@殺五社'],liveBoard,[]).source,'invalid');
+  const missing=planCandidates(hero,[slayer],{...liveBoard,decks:[unrelated]},[]);
+  assert.notEqual(missing.source,'live');
+  if(missing.source==='adapted')for(const row of missing.rows){
+    assert.ok(row.deck.units.includes(hero));
+    assert.ok(row.deck.win==null&&row.deck.top4==null&&row.deck.games==null);
+  }
+  const stages=planStages(dance,hero,[slayer]);
+  assert.equal(stages.early.holder,'吶兒');
+  assert.ok(stages.mid.units.includes('維爾戈'));
+  assert.equal(stages.late.holder,hero);
+  const route=[stages.early,stages.mid,stages.late];
+  for(const stage of route){
+    assert.equal(stage.units.length,new Set(stage.units).size);
+    assert.ok(stage.units.includes(stage.holder)&&!who[stage.holder].traits.includes('殺戮者'));
+  }
+  const advice=route.map(step=>step.text).join(' ');
+  assert.match(advice,/約瑞科/);
+  assert.match(advice,/9\s*星/);
+  assert.equal(stages.bridge.units.length,8);
+  assert.ok(stages.bridge.units.includes('約瑞科')&&stages.bridge.units.includes('蓋倫'));
+  networkState={board:liveBoard};
+  location.hash='#'+pairAddress([slayer],hero);renderPage();
+  const initialHTML=$('#pairResults').innerHTML;
+  verify(initialHTML);
+  assert.ok(initialHTML.indexOf('class="pairBest"')<initialHTML.indexOf('id="planCard"'));
+  assert.ok(initialHTML.indexOf('id="planCard"')<initialHTML.indexOf('class="pairList"'));
+  assert.match(initialHTML,/殺戮者 1 → 2/);
+  assert.match(initialHTML,/未限定魔鬥凱薩持有殺戮者徽章/);
+  assert.match(initialHTML,/陣容吃雞率<b>20.0%/);
+  assert.match(initialHTML,/吃雞率 25.0%/);
+  actions.planPick('1');verify($('#planCard').innerHTML);
+  assert.match($('#planCard').innerHTML,/同吃雞與前四率/);
+  actions.planPivot();
+  assert.deepEqual([...pEmblems],['殺戮者']);assert.ok(picked.includes(hero)&&picked.includes('凱爾'));
+  for(const c of CHAMPS){
+    const badge=pairBadges.find(k=>!pairIntrinsic(c.name,k));
+    pairState.hero=c.name;pairState.owned=[badge];pairState.planKey='';
+    const preview=planBlock();verify(preview);
+    if(pairState.plan?.rows[0]?.out)assert.ok(!preview.includes('陣容吃雞率<b>'));
+  }
+  console.log('Checked emblem breakpoints, whole-deck sorting, missing data and item handoff.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
-const scripts=['roster','meta','solver','app','live','pairs'].map(readJS).join('\n');
+const scripts=['roster','meta','solver','app','live','pairs','plans'].map(readJS).join('\n');
 vm.runInNewContext(scripts+'\n;('+runTests.toString()+')()',{
   URLSearchParams,
   console,verify,assert,setInterval(){},fetch:async()=>Response.json({}),AbortSignal,Response,document:{querySelector:mock,addEventListener(){}},window:{scrollTo(){},addEventListener(){}},location:{hash:''},history:{replaceState(){}},setTimeout:f=>f(),clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},performance
