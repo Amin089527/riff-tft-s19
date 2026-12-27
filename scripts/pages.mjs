@@ -47,6 +47,16 @@ for(const [n,r] of Object.entries(display.gear)){
  if(!heroes.has(n)||!Array.isArray(r.rows)||r.rows.some(row=>!Object.hasOwn(recipes,row[0])))throw Error('Invalid item data');
 }
 await writeFile(dataPath,JSON.stringify(display));
+// Pages may cache same-named assets longer than the data feed. Give each
+// source deployment a stable revision, including when the next run is scheduled.
+const revision=process.env.GITHUB_SHA;
+if(/^[0-9a-f]{40}$/.test(revision||'')){
+  const html=await readFile('public/index.html','utf8');
+  const revised=html.replace(/((?:href|src)="[\w.-]+\.(?:css|js))(?:\?v=[a-f0-9]+)?"/g,
+    (_,asset)=>asset+'?v='+revision.slice(0,12)+'"');
+  if(!revised.includes('live.js?v='))throw Error('Missing versioned stats script');
+  await writeFile('public/index.html',revised);
+}
 const notes=[
   '# RIFF · S19',
   '上次檢查（UTC） '+new Date(state.lastCheck).toISOString(),
