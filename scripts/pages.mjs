@@ -1,6 +1,8 @@
 import {mkdir,readFile,writeFile,appendFile,rename} from 'node:fs/promises';
 import {advance,displayState} from '../lib/refresh.mjs';
 import {roster,recipes} from '../lib/catalog.mjs';
+import {verifyReports} from '../lib/master.mjs';
+if(process.env.GITHUB_EVENT_NAME==='push')await verifyReports();
 const dataPath='public/api/current.json';
 const cacheFile='.cache/state.json';
 const origin=process.env.PAGES_URL;
