@@ -19,13 +19,46 @@ function runTests(){
   assert.equal(Object.keys(RECIPES).length,36);
   assert.equal(Object.keys(ITEM_ART).length,44);
   assert.equal(Object.keys(GEAR).length,94);
+  // Bundled guides must stay usable without surfacing historical rank data.
+  assert.ok(!networkState?.board);
+  for(const comp of COMPS){
+    for(const key of ['tier','avg','win','top4','games','source'])assert.equal(comp[key],undefined,comp.name+' '+key);
+    assert.doesNotMatch(detail(comp),/(?:吃雞率|前四率|平均名次)(?:<[^>]+>|\s)*\d/);
+  }
+  for(const {name} of CHAMPS){
+    const g=GEAR[name];
+    assert.deepEqual(g.stats,[]);
+    assert.deepEqual(g.builds,[]);
+    assert.equal(g.source,undefined);
+    assert.match(gearVersion(name),/尚無/);
+    champion(name);
+    assert.doesNotMatch(modal.innerHTML,/class="(?:itemStats|gearBuilds)"|(?:吃雞率|前四率)\s*\d/);
+    actions.gearTab('rates');
+    const panel=$('#gearPanel').innerHTML;
+    verify(panel);
+    assert.match(panel,/大師以上/);
+    assert.doesNotMatch(panel,/class="rateTable"/);
+    actions.gearExpand(g.kit[0]);
+    assert.ok($('#gearPanel').innerHTML.includes(RECIPES[g.kit[0]].effect));
+  }
+
+  // Independent synthetic measurements exercise all recipes, filters and sort modes.
+  const scope={rank:'MASTER_PLUS',source:'OP.GG',region:'global'};
+  const snapshot={...scope,patch:'19.3b',at:123456};
+  const board={...snapshot,decks:COMPS.slice(0,3).map((c,i)=>({...c,name:'<img>危險內容測試',games:178+i,avg:4+i/10,win:17-i,top4:54-i}))};
+  const envelope={...scope,board,pairTime:snapshot.at};
+  const syntheticGear=Object.fromEntries(CHAMPS.map(({name},j)=>[name,{
+    ...snapshot,rows:Object.keys(RECIPES).map((item,i)=>[item,45+(i+j)%25,8+(2*i+j)%15,1000+j*100+i])
+  }]));
+  networkState=syncedData({...envelope,gear:syntheticGear});
+  assert.equal(Object.keys(networkState.gear).length,CHAMPS.length);
+  for(const [name,record] of Object.entries(networkState.gear))GEAR[name].stats=record.rows;
   let checked=0, compared=0;
   for(const c of CHAMPS) {
     champion(c.name);
     const g=GEAR[c.name];
     assert.equal(g.kit.length,5);
     assert.equal(new Set(g.kit).size,5);
-    assert.ok(g.source.includes(c.key));
     assert.ok(g.tip.length>14&&modal.innerHTML.includes(g.tip));
     for(const item of g.kit){
       actions.gearItem(item); const html=$('#gearPanel').innerHTML;
@@ -58,8 +91,10 @@ function runTests(){
   for (const comp of COMPS) for (const [n,list] of [[comp.carry,comp.items],[comp.tank,comp.tankItems]]) for(const item of list){
     actions.worn(n+'|'+item);assert.ok(modal.innerHTML.includes(RECIPES[item].effect));assert.equal(gearView.item,item);
   }
-  assert.equal(gearData(GEAR['賈克斯'],'精進之矛')[2],18.8);
-  assert.equal(gearData(GEAR['妮可'],'打手連枷')[3],27429);
+  assert.equal(checked,CHAMPS.length*5);
+  assert.equal(compared,CHAMPS.length*Object.keys(RECIPES).length);
+  for(const g of Object.values(GEAR))g.stats=[];
+  networkState=null;
   console.log('Validated',checked,'guide slots,',compared,'item stats, 752 component filters, 78 comp items');
 
   assert.equal(CHAMPS.length,94);
@@ -84,15 +119,26 @@ function runTests(){
   for(const c of COMPS){location.hash='#ladder';actions.toLadder(c.id);if(!boards.length)console.log(c.name,errors(),$('#output').innerHTML.slice(0,140));else verify($('#output').innerHTML)}
   opt={...defaults(),noUnlock:true};updateLadder();assert.ok(boards.length);assert.ok(boards.every(b=>b.units.every(n=>!who[n].unlock)));console.log('No unlock',boards[0].units,boards[0].active);
 
- const original=GEAR['賈克斯'].stats;
- const board={at:123456,patch:'19.3b',decks:COMPS.slice(0,3).map(c=>({...c,name:'<img>危險內容測試',games:178}))};
- const s={board,gear:{'賈克斯':{at:123456,patch:'19.3b',rows:original.slice(0,4)}}};
+ const gear={...snapshot,rows:syntheticGear['賈克斯'].rows.slice(0,4)};
+ const build={...snapshot,observedDuring:board.patch,items:['嗜血者','泰坦的決意','水銀兜帽'],games:130,win:20,top4:50};
+ const s={...envelope,gear:{'賈克斯':gear},builds:{'賈克斯':[build]}};
  assert.equal(syncedData({...s,board:{...board,patch:'20.1'}}),null);
  assert.equal(syncedData({...s,board:{...board,decks:[]}}),null);
+ const excludedRanks=[undefined,'UNRANKED','PLATINUM+','ALL'];
+ for(const rank of excludedRanks){
+   assert.equal(syncedData({...s,rank}),null);
+   assert.equal(syncedData({...s,board:{...board,rank}}),null);
+ }
+ for(const change of [...excludedRanks.map(rank=>({rank})),{patch:'19.2b',observedDuring:'19.2b'}]){
+   const mixed=syncedData({...s,gear:{...s.gear,'妮可':{...gear,...change}},builds:{...s.builds,'妮可':[{...build,...change}]}});
+   assert.deepEqual(Object.keys(mixed.gear),['賈克斯']);
+   assert.deepEqual(Object.keys(mixed.builds),['賈克斯']);
+ }
  networkState=syncedData(s);
  assert.ok(networkState.board);
+ assert.equal(networkState.builds['賈克斯'][0].games,130);
  assert.ok(gearVersion('賈克斯').includes('19.3b'));
- assert.ok(gearVersion('妮可').includes('前版'));
+ assert.match(gearVersion('妮可'),/尚無/);
  location.hash='#comps';renderPage();displaySync();
  assert.ok($('#guideList').hidden&&!$('#liveRankings').hidden);
  assert.ok($('#liveRankings').innerHTML.includes('&lt;img&gt;'));
@@ -104,11 +150,15 @@ function runTests(){
  console.log('Checked update badge, fallback, sort, deck safety, calculator and pivot.');
 
   const e='@保鑣',a='嗜血者',b='泰坦的決意',other='@奧術大師';
-  const pairs={at:123456,observedDuring:'19.3b',heroes:{
+  const pairScope={...scope,schema:3,at:envelope.pairTime,observedDuring:board.patch};
+  const pairs={...pairScope,heroes:{
     '菲艾':[[e,a,b,500,300,125],[b,e,a,3,3,3],[e,a,other,700,500,350],[e,b,b,600,500,105],[a,b,'未辨識',20,4,1]],
     '妮可':[[a,b,e,350,195,115],[b,a,b,250,123,23],[a,b,e,200,100,250]],
     '莉莉亞':[[a,b,e,222,111,95]],'無此角色':[[a,b,e,250,111,20]]
   },holders:{[e]:[['菲艾',80,32,1234],['莉莉亞',52,12,100]]}};
+  for(const change of [...excludedRanks.map(rank=>({rank})),{schema:2},{observedDuring:'19.2b'},{at:pairs.at-1}]){
+    assert.deepEqual(pairRows({...pairs,...change},[e]),[]);
+  }
   assert.equal(pairRows(pairs,[e]).length,4);
   assert.equal(pairRows(pairs,[e,a]).length,3);
   assert.equal(pairRows(pairs,[a,e],'菲艾',true).length,3);
@@ -129,14 +179,14 @@ function runTests(){
   assert.ok(pairState.results.every(r=>r.rest.length===1&&r.rest[0]===b));
   actions.pairPivot(pairState.results.findIndex(r=>r.name==='菲艾'));assert.deepEqual([...pEmblems],['保鑣']);assert.deepEqual([...picked],['菲艾']);
   actions.pairFocus('$3');assert.equal(pairState.results.length,1);assert.equal(pairState.results[0].name,'妮可');
-  assert.equal(pairRows({heroes:{'菲艾':[[a,b,'竊賊手套',100,80,20]]}},[a]).length,0);
+  assert.equal(pairRows({...pairScope,heroes:{'菲艾':[[a,b,'竊賊手套',100,80,20]]}},[a]).length,0);
   location.hash='#'+pairAddress(['竊賊手套']);renderPage();
   assert.equal(pairState.mode,'holders');assert.ok(main.innerHTML.includes('隨機給予'));
   console.log('Checked gear combinations, double items, exact conditional samples, sorting, emblem and hero restrictions.');
 
   // Synthetic records deliberately separate win rate, top-four rate and raw small-sample leaders.
   const hero='魔鬥凱薩',slayer='@殺戮者',blade='鬼索的狂暴之刃',gem='寶石手套';
-  pairData={at:123456,observedDuring:'19.3b',heroes:{
+  pairData={...pairScope,heroes:{
     [hero]:[[a,slayer,b,100,60,25],[blade,a,slayer,500,400,100],[slayer,gem,b,10,9,7],[a,b,gem,400,320,200]],
     '妮可':[[a,b,slayer,900,800,720]]
   }};
@@ -191,7 +241,13 @@ function runTests(){
     variant('同吃雞與前四率',20,61,100,'蓋倫','凱爾'),
     variant('有升階的首選',20,61,500)
   ];
-  const liveBoard={patch:'19.2b',at:123456,decks};
+  const liveBoard={...snapshot,decks};
+  for(const rank of excludedRanks){
+    const fallback=planCandidates(hero,[slayer],{...liveBoard,rank});
+    assert.equal(fallback.source,'guide');
+    assert.ok(fallback.rows.length>0);
+    for(const {deck} of fallback.rows)assert.ok(deck.win==null&&deck.top4==null&&deck.games==null);
+  }
   const plan=planCandidates(hero,[slayer],liveBoard,[]);
   assert.equal(plan.source,'live');
   const firstPlan=plan.rows[0],change=firstPlan.changes[0];
@@ -221,7 +277,7 @@ function runTests(){
   assert.match(advice,/9\s*星/);
   assert.equal(stages.bridge.units.length,8);
   assert.ok(stages.bridge.units.includes('約瑞科')&&stages.bridge.units.includes('蓋倫'));
-  networkState={board:liveBoard};
+  networkState={...envelope,board:liveBoard};
   location.hash='#'+pairAddress([slayer],hero);renderPage();
   const initialHTML=$('#pairResults').innerHTML;
   verify(initialHTML);

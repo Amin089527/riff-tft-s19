@@ -1,5 +1,15 @@
 
 'use strict';
+// The bundled catalog is for strategy and recipes only. Never use its historical
+// measurements, even while waiting for the first verified Master+ response.
+for(const c of COMPS){
+  delete c.tier; delete c.avg; delete c.win; delete c.top4; delete c.games; delete c.source;
+}
+for(const g of Object.values(GEAR)){
+  g.stats=[]; g.builds=[]; delete g.source;
+}
+const guideOrder=(a,b)=>a.rollLevel-b.rollLevel||a.level-b.level||a.name.localeCompare(b.name,'zh-TW');
+COMPS.sort(guideOrder);
 const $ = sel => document.querySelector(sel);
 const main = $('#main'), modal = $('#modal');
 const who = Object.fromEntries(CHAMPS.map(c=>[c.name,c]));
@@ -46,7 +56,7 @@ function toast(message){
   clearTimeout(timer);$('#toast').textContent=message;$('#toast').classList.add('show');
   timer=setTimeout(()=>$('#toast').classList.remove('show'),2300);
 }
-const views = {comps:['陣容排行','layers'],gear:['配裝查詢','shield'],ladder:['特性階梯','calc'],pivot:['轉陣助手','swap'],champions:['英雄圖鑑','sword'],traits:['特性圖鑑','hex']};
+const views = {comps:['陣容攻略','layers'],gear:['配裝查詢','shield'],ladder:['特性階梯','calc'],pivot:['轉陣助手','swap'],champions:['英雄圖鑑','sword'],traits:['特性圖鑑','hex']};
 const search = (id,text,value='')=>`<label class="search">${icon('find')}<input type="search" id="${id}" aria-label="${text}" placeholder="${text}" autocomplete="off" value="${esc(value)}"></label>`;
 const tabs = (action,list,value)=>`<div class="tabs">${list.map(([key,title])=>`<button data-do="${action}" data-key="${key}" aria-pressed="${key===value}" class="${key===value?'on':''}">${title}</button>`).join('')}</div>`;
 const empty = (text,action='clearFilter',label='清除篩選')=>`<div class="empty">${icon('tray')}<p>${text}</p>${action?btn(action,label):''}</div>`;
@@ -54,7 +64,7 @@ const portrait = (n,star=false,big=false)=>`<span class="avatar ${big?'bigavatar
 const tip = n=>`${n}　${who[n].cost} 費 · ${who[n].role}\n${who[n].traits.map(short).join('、')}`;
 const unit = (n,carry='',labels=true,act='champ')=>`<button class="unit" data-do="${act}" data-key="${n}" aria-label="${n}" title="${tip(n)}">${portrait(n,n===carry)}${labels?`<span class="uname">${short(n)}</span>`:''}</button>`;
 const faces = (names,carry='',labels=true,style='')=>`<div class="portraits ${style}">${names.map(n=>unit(n,carry,labels)).join('')}</div>`;
-const badge = (c)=>`<span class="grade ${c.tier}">${c.tier}</span>`;
+const badge = c=>`<span class="guideLevel" title="${c.level} 人口成形" aria-label="${c.level} 人口成形">${c.level}</span>`;
 Object.assign(glyphs,{
   note:'M9 17V5l11-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0Zm11-2a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0ZM9 9l11-2',
   wave:'M2 10v4m4-9v14m4-17v20m4-15v10m4-13v16m4-10v4',
@@ -70,7 +80,7 @@ const traitIcon = n=>TRAIT_ART[what[n]?.id]?`<img src="traits/${TRAIT_ART[what[n
 const traitBtn = (n,count='')=>`<button class="tag" data-do="trait" data-key="${n}">${traitIcon(n)}${count?`<em>${count}</em>`:''}${short(n)}</button>`;
 const traitPills = b=>`<div class="pills">${b.active.map(n=>traitBtn(n,b.counts[n])).join('')}</div>`;
 const names = (a)=>a.map(short).join('、')||'無';
-let saved=read('saved',[]), view='', opened='', filter='全部',q='',sort='avg',direction=1;
+let saved=read('saved',[]), view='', opened='', filter='全部',q='',sort='rollLevel',direction=1;
 let bookFilter='全部',bookQ='',bookLocked=false,bookTrait='';
 const defaults=()=>({level:7,target:9,emblems:['保鑣'],include:[],exclude:[],noUnlock:false,maxCost:4,stars:{},base:2,collab:[],sona:''});
 let opt=Object.assign(defaults(),read('options',{}));
@@ -110,24 +120,25 @@ function compsPage(){
   <h1>聯盟戰棋攻略</h1>
   <div class="actions">${btn('ladder','特性階梯計算機','calc','primary')}${btn('gearPage','配裝查詢','shield')}${btn('pivot','轉陣助手','swap')}</div>
   </section>
-  <section id="syncSummary" aria-live="polite"></section><section id="liveRankings" hidden></section><div id="guideList"><div class="bar sectiontop"><h2 class="sectTitle">${icon('chart')}19.2b 攻略精選</h2>
-  <div class="meta">全球・白金以上<i></i>近 3 天<i></i>12/27 更新<button data-do="sources" aria-label="查看統計說明" title="查看統計說明">${icon('info')}</button></div></div>
+  <section id="syncSummary" aria-live="polite"></section><section id="liveRankings" hidden></section><div id="guideList"><div class="bar sectiontop"><h2 class="sectTitle">${icon('layers')}19.2b 攻略精選</h2>
+  <div class="meta">點陣容看各人口站位、出裝和過渡<i></i>攻略不計勝率<button data-do="sources" aria-label="查看統計說明" title="查看統計說明">${icon('info')}</button></div></div>
   <div class="filter"><div id="compTabs"></div>${search('compQ','搜尋陣容、英雄或特性',q)}</div><div id="results"></div></div>`;
   drawRows();
 }
 function compMatches(c,term){
-  return match(term,c.name,c.style,c.units,c.units.map(n=>who[n].en),c.units.flatMap(n=>who[n].traits),c.items,c.tankItems);
+  return match(term,c.name,c.style,c.units.flatMap(n=>champAliases(who[n])),c.units.flatMap(n=>who[n].traits),c.items,c.tankItems);
 }
 function drawRows(){
   $('#compTabs').innerHTML=tabs('compFilter',[['全部','全部陣容'],['速 8','速 8'],['速 9','速 9'],['慢刷','慢刷陣容'],['收藏',icon('save')+'收藏']],filter);
-  const show=COMPS.filter(c=>(filter==='全部'||(filter==='收藏'?saved.includes(c.id):c.style.includes(filter)))&&compMatches(c,q)).sort((a,b)=>(a[sort]-b[sort])*direction);
+  const show=COMPS.filter(c=>(filter==='全部'||(filter==='收藏'?saved.includes(c.id):c.style.includes(filter)))&&compMatches(c,q))
+    .sort((a,b)=>direction*(sort==='rollLevel'?a.rollLevel-b.rollLevel:a[sort].localeCompare(b[sort],'zh-TW'))||guideOrder(a,b));
   const sortBtn=(k,label)=>`<button class="${sort===k?'active':''}" data-do="sort" data-key="${k}">${label}${icon(sort!==k?'sort':direction===1?'up':'down')}</button>`;
-  $('#results').innerHTML=show.length?`<section class="list"><div class="gridrow listhead"><span>評級</span><span>陣容名稱</span><span>英雄組合</span>${sortBtn('avg','平均名次')}${sortBtn('top4','前四率')}${sortBtn('win','吃雞率')}<span></span></div>
+  $('#results').innerHTML=show.length?`<section class="list"><div class="gridrow listhead"><span>人口</span><span>陣容名稱</span><span>英雄組合</span>${sortBtn('carry','主力')}${sortBtn('tank','主坦')}${sortBtn('rollLevel','搜牌')}<span></span></div>
   ${show.map(c=>`<article class="entry ${opened===c.id?'open':''}" id="row-${c.id}"><div class="gridrow summary" data-do="open" data-key="${c.id}">
   ${badge(c)}<div class="compname"><button class="titlebtn" data-do="open" data-key="${c.id}" aria-expanded="${opened===c.id}">${c.name}</button>
   <div class="row"><span class="flag ${c.style.includes('慢')?'roll':''}">${icon(c.style.includes('慢')?'roll':'flash')}${c.style}</span>${c.level} 人口</div></div>
   ${faces(c.units,c.carry,true,'compact')}
-  <div class="num"><small>平均名次</small>${c.avg.toFixed(2)}</div><div class="num top4"><small>前四率</small>${c.top4.toFixed(1)}%</div><div class="num"><small>吃雞率</small>${c.win.toFixed(1)}%</div>
+  <div class="num"><small>主力</small>${short(c.carry)}</div><div class="num"><small>主坦</small>${short(c.tank)}</div><div class="num"><small>搜牌</small>${c.rollLevel} 等</div>
   <div class="row end">${ib('save',saved.includes(c.id)?'取消收藏':'收藏陣容','save',c.id,saved.includes(c.id)?'saved':'')}${ib('open',opened===c.id?'收合陣容':'查看陣容','down',c.id,'expand')}</div>
   </div>${opened===c.id?detail(c):''}</article>`).join('')}</section>`:empty(filter==='收藏'&&!saved.length?'還沒有收藏。點陣容右側的書籤即可保存。':'沒有符合條件的陣容。','clearFilter','顯示全部陣容');
 }
@@ -147,7 +158,7 @@ function detail(c){
   ${locked.length?`<details><summary>解鎖條件 · ${names(locked)}</summary>${lockNotes(locked)}</details>`:''}
   </section></div>
   <div class="bar"><div class="actions">${btn('transfer','用這套找轉陣','swap','primary',c.id)}${btn('toLadder','帶入特性階梯','calc','',c.id)}${btn('copyComp','複製陣容文字','copy','',c.id)}</div>
-  <div class="meta"><a href="${esc(c.source)}" target="_blank" rel="noopener">OP.GG 數據</a><a href="${esc(c.itemSource)}" target="_blank" rel="noopener">裝備參考</a></div></div></div>`;
+  <div class="meta">19.2b 攻略建議 · 點英雄查看大師以上裝備統計</div></div></div>`;
 }
 function lockNotes(arr){
   return arr.filter(n=>who[n].unlock).map(n=>`<p class="note"><button class="link" data-do="champ" data-key="${n}">${n}</button>　${who[n].unlock}</p>`).join('');
@@ -317,8 +328,8 @@ function drawPivot(){
     const emblemText=options.map(o=>o.text).join('、');
     const linked=keep.length*4+useful.length*3+Number(keep.includes(c.carry))*1.5+Number(keep.includes(c.tank))+Number(c.id==='ahri-bodyguard'&&useful.includes('保鑣'))+.35*c.mid.filter(n=>picked.includes(n)).length;
     return {c,keep,need,drop,emblemText,linked};
-  }).sort((a,b)=>b.linked-a.linked||a.c.avg-b.c.avg);
-  $('#matches').innerHTML=`<p class="note" style="margin-bottom:14px">優先保留現有英雄，再看主力、前排及徽章能否開出下一階。${matches[0]?.linked===0?'目前沒有直接重疊的陣容，以下依平均名次排列。':''}</p>`+matches.slice(0,5).map(({c,keep,need,drop,emblemText})=>{
+  }).sort((a,b)=>b.linked-a.linked||guideOrder(a.c,b.c));
+  $('#matches').innerHTML=`<p class="note" style="margin-bottom:14px">優先保留現有英雄，再看主力、前排及徽章能否開出下一階。${matches[0]?.linked===0?'目前沒有直接重疊的陣容，先列出較早搜牌的打法。':''}</p>`+matches.slice(0,5).map(({c,keep,need,drop,emblemText})=>{
     const priorities=[...new Set([c.carry,c.tank,...c.mid,...c.units])].filter(n=>need.includes(n));
     return `<article class="panel transition"><div class="bar"><div class="row">${badge(c)}<h3>${c.name}</h3><span class="flag">${c.style}</span></div><small>保留 ${keep.length} 位 · ${c.level} 人口成形</small></div>
     <div class="swapgrid">${[['保留',keep,'pos'],['補進',priorities,''],['換下',drop,'neg']].map(([label,arr,cl])=>`<div class="swapline"><b>${label}</b><div class="pills">${arr.map(n=>`<button class="tag ${cl}" data-do="champ" data-key="${n}">${portrait(n)}${short(n)}</button>`).join('')||'<small>無</small>'}</div></div>`).join('')}</div>
@@ -340,23 +351,23 @@ function compLinks(arr){
 let gearView=null;
 const gearLabel=n=>n==='Ionic Spark'?'離子火花':n;
 const gearPic=n=>`<img class="gpic" src="items/${ITEM_ART[n]}" alt="" title="${esc(gearLabel(n))}">`;
-const per=x=>x.toFixed(1)+'%';
-const fmtGames=x=>x.toLocaleString('en-US');
+const per=x=>Number.isFinite(x)?x.toFixed(1)+'%':'—';
+const fmtGames=x=>Number.isSafeInteger(x)?x.toLocaleString('en-US'):'—';
 const gearData=(g,n)=>g.stats.find(r=>r[0]===n);
-const gearAction=(name,action,extra='')=>`<button class="gchoice ${extra}" data-do="${action}" data-key="${esc(name)}" aria-pressed="${gearView.item===name}">${gearPic(name)}${gearLabel(name)}</button>`;
+const gearAction=(name,action,extra='')=>`<button class="gchoice ${extra}" data-do="${action}" data-key="${esc(name)}" aria-pressed="${(action==='gearExpand'?gearView.expanded:gearView.item)===name}">${gearPic(name)}${gearLabel(name)}</button>`;
 function gearCard(n,i,g){
   const d=gearData(g,n);
   return `<button class="kitCard" data-do="gearItem" data-key="${esc(n)}" aria-pressed="${n===gearView.item}">
     <span class="kitRank">${['優先做','第二件','彈性位'][i]}</span>
     ${gearPic(n)}<b>${gearLabel(n)}</b>
-    <span class="kitPct">${d?'單件前四 '+per(d[1]):'查看配方'}</span></button>`;
+    <span class="kitPct">${Number.isFinite(d?.[2])?'吃雞率 '+per(d[2]):Number.isFinite(d?.[1])?'前四率 '+per(d[1]):'查看配方'}</span></button>`;
 }
 function recipe(n,g){
   const r=RECIPES[n],d=gearData(g,n);
   return `<section class="recipe"><div class="recipeHead">${gearPic(n)}<div><b>${gearLabel(n)}</b><small>${esc(r.en)}</small></div></div>
     <div class="pair">${r.parts.map(p=>`<span>${gearPic(p)}${p}</span>`).join('<i>＋</i>')}</div>
     <p>${r.effect}</p>
-    ${d?`<div class="itemStats"><span>前四率<b>${per(d[1])}</b></span><span>吃雞率<b>${per(d[2])}</b></span><span>場次<b>${fmtGames(d[3])}</b></span></div>`:'<small>這件裝備缺少本英雄的可核對場次。</small>'}
+    ${d?`<small>大師以上 · 單件統計</small><div class="itemStats"><span>前四率<b>${per(d[1])}</b></span><span>吃雞率<b>${per(d[2])}</b></span><span>場次<b>${fmtGames(d[3])}</b></span></div>`:'<small>這位英雄暫無此裝備的大師以上場次。</small>'}
   </section>`;
 }
 function gearBuilds(g){
@@ -366,13 +377,13 @@ function gearBuilds(g){
   const imported=b=>`台北時間 ${stamp(b.at)} 取得`;
   const sharedTime=builds.every(b=>b.at===builds[0].at);
   return `<section class="gearBuilds" aria-label="三件套實戰統計">
-    <div class="buildTitle"><b>三件套實戰統計</b><small>OP.GG · 來源未標示版本</small></div>
+    <div class="buildTitle"><b>三件套實戰統計</b><small>大師以上</small></div>
     ${builds.map((b,i)=>`<div class="buildRow">
-      <div class="buildNumbers"><strong>${i?'前四率較高':'最常見'}</strong><span>前四率 <b>${per(b.top4)}</b></span><span>吃雞率 <b>${per(b.win)}</b></span><span>${fmtGames(b.games)} 場</span></div>
+      <div class="buildNumbers"><strong>組合 ${i+1}</strong><span>前四率 <b>${per(b.top4)}</b></span><span>吃雞率 <b>${per(b.win)}</b></span><span>${fmtGames(b.games)} 場</span></div>
       <div class="buildItems">${b.items.map(n=>gearAction(n,'gearItem')).join('')}</div>
       ${sharedTime?'':`<small>${imported(b)}</small>`}
     </div>`).join('')}
-    <small>只計同時持有這三件裝備的對局。${sharedTime?imported(builds[0]):''}</small>
+    <small>只計同時持有這三件裝備的對局。「—」表示沒有該項資料。${sharedTime?imported(builds[0]):''}</small>
   </section>`;
 }
 function gearAdvice(c,g){
@@ -386,19 +397,30 @@ function gearAdvice(c,g){
     ${gearBuilds(g)}
     ${recipe(gearView.item,g)}
     ${btn('heroOwned','已有'+gearLabel(gearView.item)+'，查另外兩件','shield','gearFrom',gearView.item)}
-    <button class="link statLink" data-do="gearTab" data-key="rates">${icon('chart')} 比較 ${g.stats.length} 件裝備的勝率與配方</button>`;
+    <button class="link statLink" data-do="gearTab" data-key="rates">${icon('chart')} ${g.stats.length?'比較 '+g.stats.length+' 件裝備的大師以上成績':'依手上的散件查合成配方'}</button>`;
 }
 function gearRanking(g){
-  const {sort,part}=gearView;
-  const list=g.stats.filter(r=>!part||RECIPES[r[0]].parts.includes(part)).sort((a,b)=>b[sort]-a[sort]||b[3]-a[3]);
-  const best=list[0];
-  const bestName=['','前四率','吃雞率','場次'][sort];
+  const {part}=gearView;
+  const matches=n=>!part||RECIPES[n].parts.includes(part);
+  const list=g.stats.filter(r=>matches(r[0]));
+  const choices=[1,2,3].filter(k=>list.some(r=>Number.isFinite(r[k])));
+  const sort=choices.includes(gearView.sort)?gearView.sort:choices[0];
+  if(sort)list.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b[3]-a[3]);
+  const comparable=list.filter(r=>Number.isFinite(r[sort]));
+  const best=comparable[0];
   const labels=['','前四率','吃雞率','場次'];
-  return `<div class="bar kitBar"><b>我手上有</b><button class="link" data-do="gearPart" data-key="">不限散件</button></div>
-   <div class="componentFilter">${PARTS.map(n=>`<button title="${n}" aria-label="${n}" aria-pressed="${n===part}" data-do="gearPart" data-key="${n}">${gearPic(n)}<span>${({'女神之淚':'水滴','巨型魔棒':'魔棒','鎖子甲':'鎖甲','負極斗篷':'斗篷','暴風之劍':'大劍','反曲弓':'弓','格鬥手套':'手套','巨人腰帶':'腰帶'})[n]}</span></button>`).join('')}</div>
-   ${best?`<p class="rankLead">${part?'可用'+part+'合成的':''}已收錄裝備中，<b>${gearLabel(best[0])}</b>的${bestName}最高，${sort===3?'共 '+fmtGames(best[3])+' 場':'為 '+per(best[sort])}。</p>`:`<p class="rankLead">這位英雄收錄的裝備中，沒有使用${part}的配方。可以換一種散件。</p>`}
-   <small>點欄名由高到低排序，點裝備展開配方。前四率指打進前四名，吃雞率指拿到第一名。</small>
-   <div class="rateTable"><div class="rateRow rateHead"><b>裝備</b>${[1,2,3].map(k=>`<button data-do="gearSort" data-key="${k}" aria-pressed="${k===sort}">${labels[k]}${k===sort?icon('down'):''}</button>`).join('')}</div>
+  const filters=`<div class="bar kitBar"><b>我手上有</b><button class="link" data-do="gearPart" data-key="">不限散件</button></div>
+   <div class="componentFilter">${PARTS.map(n=>`<button title="${n}" aria-label="${n}" aria-pressed="${n===part}" data-do="gearPart" data-key="${n}">${gearPic(n)}<span>${({'女神之淚':'水滴','巨型魔棒':'魔棒','鎖子甲':'鎖甲','負極斗篷':'斗篷','暴風之劍':'大劍','反曲弓':'弓','格鬥手套':'手套','巨人腰帶':'腰帶'})[n]}</span></button>`).join('')}</div>`;
+  if(!best){
+    const items=Object.keys(RECIPES).filter(matches);
+    return filters+`<p class="rankLead">這位英雄暫無符合條件的大師以上統計。以下是${part?'可用'+part+'合成的':'可查詢的'}裝備，點選查看配方。</p>
+      <div class="optionsG">${items.map(n=>gearAction(n,'gearExpand')).join('')}</div>
+      ${items.includes(gearView.expanded)?recipe(gearView.expanded,g):''}`;
+  }
+  const metric=sort===3?fmtGames(best[3])+' 場':per(best[sort]);
+  return filters+`<p class="rankLead">大師以上 · ${comparable.length>1?`在 ${comparable.length} 件可比較的裝備中，<b>${gearLabel(best[0])}</b>的${labels[sort]}最高，為 ${metric}。`:`只有 <b>${gearLabel(best[0])}</b> 有${labels[sort]}資料（${metric}）。`}</p>
+   <small>點欄名由高到低排序，點裝備展開配方。「—」表示沒有該項資料，不列入該欄比較。</small>
+   <div class="rateTable"><div class="rateRow rateHead"><b>裝備</b>${[1,2,3].map(k=>`<button data-do="gearSort" data-key="${k}" aria-pressed="${k===sort}" ${choices.includes(k)?'':'disabled'}>${labels[k]}${k===sort?icon('down'):''}</button>`).join('')}</div>
    ${list.map(([n,t,w,num])=>`<button data-do="gearExpand" data-key="${esc(n)}" aria-expanded="${n===gearView.expanded}" class="rateRow gearLine"><span>${gearPic(n)}${gearLabel(n)}</span><b>${per(t)}</b><span>${per(w)}</span><span>${fmtGames(num)}</span></button>${n===gearView.expanded?recipe(n,g):''}`).join('')}</div>`;
 }
 function gearBody(){
@@ -407,7 +429,7 @@ function gearBody(){
   const content=tab==='skills'?`<div class="stats"><div><small>一星生命</small><b>${c.hp}</b></div><div><small>初始 / 最大魔力</small><b>${c.mana}</b></div><div><small>攻擊距離</small><b>${c.range} 格</b></div></div>
     <h3>技能　<span class="count">${esc(c.spell)}</span></h3><p>${c.skill}</p>
     ${c.unlock?`<div class="suggest"><b>${icon('lock')} 解鎖條件</b>${c.unlock}</div>`:'<p class="note" style="margin-top:14px">一般商店英雄，無須解鎖。</p>'}`
-    :(tab==='rates'?gearRanking(g):gearAdvice(c,g))+`<div class="gearNotes">單件統計 · <a href="${esc(g.source)}" target="_blank" rel="noopener">${typeof gearVersion==="function"?gearVersion(name):"OP.GG 19.2b · 2026/12/27"}</a><br>單件統計只看這位英雄是否持有該裝備，其他兩格不限。成績也受星等、陣容及取得裝備時間影響。${tab==='rates'?'僅列原表出現的常規合成裝。':''}</div>`;
+    :(tab==='rates'?gearRanking(g):gearAdvice(c,g))+`<div class="gearNotes">${g.stats.length&&typeof gearVersion==='function'?esc(gearVersion(name))+'<br>':''}單件統計只看大師以上場次，其他兩格不限。成績也受星等、陣容及取得裝備時間影響。「—」表示缺少該項資料。</div>`;
   return `<div class="gTabs">${tabs('gearTab',[['kit','出裝建議'],['rates','勝率比較'],['skills','技能與解鎖']],tab)}</div>${content}
     <div class="actions">${btn('lockOne','加入特性階梯','plus','primary',name)}${btn('pickOne','加入轉陣助手','swap','',name)}</div>
     ${links.length?`<h3>適用陣容</h3>${compLinks(links)}`:''}`;
@@ -415,11 +437,11 @@ function gearBody(){
 function gearRefresh(){ $('#gearPanel').innerHTML=gearBody() }
 function champion(n,focus){
   const c=who[n],g=GEAR[n];
-  gearView={name:n,item:focus&&RECIPES[focus]?focus:g.kit[0],tab:'kit',sort:1,part:'',expanded:''};
+  gearView={name:n,item:focus&&RECIPES[focus]?focus:g.kit[0],tab:'kit',sort:2,part:'',expanded:''};
   pop('英雄詳情',`<div class="row">${portrait(n,false,true)}<div><h2>${n}</h2><div class="muted">${c.en}</div><span class="cost" style="--cc:${colors[c.cost]}">${icon('coin')} ${c.cost} 費</span>　${c.role}</div></div>
     <div class="pills" style="margin-top:12px">${c.traits.map(t=>traitBtn(t)).join('')}</div>
     <section class="heroGear">
-      <div><b>我有的裝備</b><small>選一件，看${esc(short(n))}再配哪兩件吃雞率最高</small></div>
+      <div><b>我有的裝備</b><small>選一件，查${esc(short(n))}的另外兩件裝備與過渡陣容</small></div>
       ${btn('heroEmblem','選轉職徽章','shield','primary',n)}
       ${btn('heroItem','選一般成裝','sword','',n)}
     </section>
@@ -448,10 +470,11 @@ function drawHits(term){
    (list.length?`<h3>陣容</h3>${compLinks(list)}`:'')||empty('沒有相符結果。','', '');
 }
 function showInfo(){
-  pop('資料來源與計算方式',`<h3>版本統計</h3><p>陣容與裝備取自 OP.GG 官方 MCP。陣容需核對版號。單件裝備如未附版號，會核對英雄、場次、前四及吃雞次數，再標出查詢時間，不推定和陣容同版。若未取得可核對的資料，沿用最近一次成功結果或內建備份。英雄技能、出裝順序、站位及轉陣攻略仍以 19.2b 為準。</p><h3>內建陣容統計</h3><p>資料取自 <a href="https://op.gg/zh-tw/tft/meta-trends/comps" target="_blank" rel="noopener">OP.GG</a> 的 19.2b 版全球白金以上近 72 小時資料，於 2026 年 12 月 27 日整理 13 套代表陣容。前四率與吃雞率顯示至小數一位。這是固定快照。</p>
-  <h3>評級和玩法</h3><p>依平均名次自訂分級，4.30 以內為 S、4.31 至 4.50 為 A，其餘為 B。皇冠標出主輸出。慢刷指存錢賺利息，在指定等級逐步搜牌。速 8、速 9 指優先升人口，再找高費核心。裝備參考 <a target="_blank" rel="noopener" href="https://tftanalytics.com/zh-tw/">TFT Analytics</a>。站位由角色射程與前後排分工推算，換牌及轉陣為攻略建議。</p>
+  pop('資料來源與計算方式',`<h3>只採計大師以上場次</h3><p>資料取自 <a href="https://op.gg/zh-tw/tft/meta-trends/comps?region=global&amp;tier=MASTER%2B" target="_blank" rel="noopener">OP.GG 全球大師以上積分場</a>，包含大師、宗師與菁英。陣容採近 3 天資料，裝備只比較該版本收錄的組合。無法確認牌階時不顯示該筆成績。若更新失敗，只會沿用已核對的大師以上資料。「—」表示缺少該項資料，不代表 0%。</p>
+  <h3>怎麼看成績</h3><p>吃雞率是拿第一名的比例，前四率是進入前四名的比例。陣容統計涵蓋不同出裝。單件統計只要求該英雄持有指定裝備，其他兩格不限。三件套則要求同時持有三件。不同統計的場次可能重疊，場次越少，百分比越容易變動。</p>
+  <h3>19.2b 攻略怎麼用</h3><p>左側數字代表成形人口，皇冠標示主力。慢刷指在指定等級存利息、逐步搜牌，速 8、速 9 則先升人口再找高費核心。站位依射程和分工推算，出裝、過渡和轉陣都是攻略建議。攻略精選預設依搜牌等級排列。</p>
   <h3>圖鑑與計算</h3><p>英雄、技能、特性及獎勵參考 <a target="_blank" rel="noopener" href="https://www.littlebuddybot.com/zh-tw/set/">Little Buddy Bot</a>、<a target="_blank" rel="noopener" href="https://teamfighttactics.leagueoflegends.com/zh-tw/news/media/tft-set-19-prismatic-tour-overview/">Riot 賽季總覽</a>、<a href="https://traitladder.com/" target="_blank" rel="noopener">Trait Ladder</a> 和 <a href="https://github.com/nkhoit/tftkit" target="_blank" rel="noopener">TFTKit</a>。英雄含兩種阿卡莉。技能為繁中摘要，瑟菈紛三種階段合併顯示。特性階梯僅計算已啟動的非唯一特性，不模擬實際戰鬥或商店機率。</p>
-  <h3>內建出裝與勝率</h3><p>英雄的單件道具數據採 OP.GG 19.2b 全球積分、全牌階，僅收錄各英雄道具頁列出的常規成裝。每位英雄都有原始統計連結。每場可同時持有數件道具，場次有重疊。優先順序依技能、站位及常用裝備整理。特定陣容需要的分工可能不同，可直接點該陣容的道具查看配方。道具配方參考 Little Buddy Bot，圖示取自 <a href="https://github.com/ItsAtanas/tft/tree/main/assets/icons" target="_blank" rel="noopener">ItsAtanas/tft</a>。</p><h3>本機設定</h3><p>收藏、配陣條件與轉陣名單只保存在目前瀏覽器。網站不會連接遊戲帳號。</p>
+  <h3>出裝與配方</h3><p>出裝參考 <a target="_blank" rel="noopener" href="https://tftanalytics.com/zh-tw/">TFT Analytics</a>。點英雄查看建議出裝，點裝備看合成配方。配方參考 Little Buddy Bot，圖示取自 <a href="https://github.com/ItsAtanas/tft/tree/main/assets/icons" target="_blank" rel="noopener">ItsAtanas/tft</a>。</p><h3>本機設定</h3><p>收藏、配陣條件與轉陣名單只保存在目前瀏覽器。網站不會連接遊戲帳號。</p>
   <p class="small" style="margin-top:18px">RIFF 為玩家製作的非官方攻略。聯盟戰棋、角色及遊戲圖示屬 Riot Games，本站未經 Riot Games 背書。</p>`);
 }
 function rewardInfo(){
@@ -535,7 +558,7 @@ const actions={
   close(){modal.close()},done(){modal.close()},
   saves(){if(typeof liveMode!=='undefined')liveMode='manual';q='';opened='';filter='收藏';go('comps')},
   compFilter(k){filter=k;opened='';drawRows()},
-  sort(k){direction=sort===k?-direction:k==='avg'?1:-1;sort=k;drawRows()},
+  sort(k){if(!['carry','tank','rollLevel'].includes(k))return;direction=sort===k?-direction:1;sort=k;drawRows()},
   save(k){
     saved=saved.includes(k)?saved.filter(id=>id!==k):[...saved,k];save('saved',saved);
     drawRows();toast(saved.includes(k)?'已加入我的收藏':'已取消收藏');

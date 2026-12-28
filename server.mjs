@@ -1,15 +1,16 @@
 import http from 'node:http';
 import {fileURLToPath} from 'node:url';
 import {readFile,writeFile,mkdir,rename} from 'node:fs/promises';
-import {advance,displayState} from './lib/refresh.mjs';
+import {advance,displayState,trustedState} from './lib/refresh.mjs';
 const cache=new URL('./.cache/',import.meta.url);
 const saved=new URL('state.json',cache),tmp=new URL('state.tmp',cache);
 let state={},running=false;
-try{state=JSON.parse(await readFile(saved,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+try{state=trustedState(JSON.parse(await readFile(saved,'utf8')))}catch(e){if(e.code!=='ENOENT')throw e}
 async function tick(){
   if(running)return;
   running=true;
   try{
+    if(state.next>Date.now())return;
     const next=await advance(state);
     if(next===state)return;
     await mkdir(cache,{recursive:true});

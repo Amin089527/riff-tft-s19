@@ -1,5 +1,5 @@
 'use strict';
-// OP.GG deck statistics and exact three-item statistics have different denominators.
+// Deck statistics and exact three-item statistics have different denominators.
 
 function planChanges(units,badges){
   // Every selected emblem stays on the chosen hero. K/DA counts stars, not bodies.
@@ -16,11 +16,14 @@ function planFit(changes){
   return changes.reduce((sum,t)=>sum+Number(t.active)*3+Number(t.up),0);
 }
 
-function planValid(d){
+function planLineup(d){
   return typeof d?.name==='string'&&Array.isArray(d.units)&&d.units.length>=5&&slots(d.units)<=10
     &&new Set(d.units).size===d.units.length&&d.units.every(n=>Object.hasOwn(who,n))
-    &&d.units.filter(n=>n.startsWith('阿卡莉')).length<2
-    &&asPct(d.win)&&asPct(d.top4)&&d.win<=d.top4;
+    &&d.units.filter(n=>n.startsWith('阿卡莉')).length<2;
+}
+
+function planValid(d){
+  return planLineup(d)&&asPct(d.win)&&asPct(d.top4)&&d.win<=d.top4;
 }
 
 function planAdapt(decks,hero,badges){
@@ -48,14 +51,18 @@ function planCandidates(hero,owned,board,guide=COMPS){
     badges.some(n=>!Object.hasOwn(what,n)||!what[n].emblem||who[hero].traits.includes(n))){
     return {source:'invalid',rows:[],badges};
   }
-  const live=validPatch(board?.patch)&&Array.isArray(board.decks)?board.decks.filter(planValid):[];
-  const manual=guide.filter(planValid);
+  const live=board?.rank==='MASTER_PLUS'&&validPatch(board.patch)&&Array.isArray(board.decks)?board.decks.filter(planValid):[];
+  const manual=guide.filter(planLineup);
   for(const [source,decks] of [['live',live],['guide',manual]]){
     const matching=decks.filter(d=>d.units.includes(hero));
     if(!matching.length)continue;
     const all=matching.map(deck=>({deck,changes:planChanges(deck.units,badges)}));
     const best=Math.max(...all.map(r=>planFit(r.changes)));
     let rows=all.filter(r=>planFit(r.changes)===best);
+    if(source==='guide'){
+      rows.sort((a,b)=>Number(b.deck.carry===hero)-Number(a.deck.carry===hero)||guideOrder(a.deck,b.deck));
+      return {source,rows,badges,total:all.length,minGames:0};
+    }
     const sampled=rows.filter(r=>Number.isSafeInteger(r.deck.games)&&r.deck.games>=100);
     if(sampled.length)rows=sampled;
     rows.sort((a,b)=>b.deck.win-a.deck.win||b.deck.top4-a.deck.top4||(b.deck.games||0)-(a.deck.games||0));
@@ -190,20 +197,21 @@ function planPanel(){
   const row=rows[active],d=row.deck,live=source==='live',adapted=source==='adapted';
   const stages=planStages(d,hero,p.owned);
   p.plan={rows,badges,active};
-  const picks=rows.length<2?[]:rows.map((r,i)=>`<button data-do="planPick" data-key="${i}" aria-pressed="${i===active}"><span>${esc(r.deck.name)}</span> <b>${per(r.deck.win)}</b></button>`);
+  const picks=rows.length<2?[]:rows.map((r,i)=>`<button data-do="planPick" data-key="${i}" aria-pressed="${i===active}"><span>${esc(r.deck.name)}</span> <b>${live?per(r.deck.win):slots(r.deck.units)+' 人口'}</b></button>`);
   const heading=adapted?'陣容試組':source==='guide'?'攻略備選':row.changes.some(t=>!t.active)?'徽章未啟動 · 陣容參考':rows.length===1?'符合條件的陣容':active===0?'陣容吃雞率最高':'其他陣容';
   const condition=!badges.length?'':row.changes.every(t=>t.up)?'、戴上徽章能啟動或提升特性':'、優先讓徽章啟動或提升特性';
   const sample=minGames?'、至少 100 場':'';
-  const scope=adapted?`目前沒有包含${hero}的陣容樣本。建議用${hero}替換${row.out}，換人後的勝率未知。`:
-    `比較 ${rows.length} 套含${hero}${condition}${sample}的陣容。成績涵蓋整套陣容的所有出裝，未限定${hero}持有${p.owned.map(pairName).join('、')}。`;
-  const version=live?`OP.GG ${board.patch} · ${stamp(board.at)}${networkState?.error?' · 上次資料':''}`:
-    adapted?'依英雄特性試組':'攻略備份 19.2b · 無對應的即時陣容';
-  const score=adapted?'':`<div class="routeScore">
+  const scope=adapted?`目前沒有包含${hero}的大師以上陣容樣本。建議用${hero}替換${row.out}，換人後的勝率未知。`:
+    live?`大師以上 · 比較 ${rows.length} 套含${hero}${condition}${sample}的陣容。成績涵蓋整套陣容的所有出裝，未限定${hero}持有${p.owned.map(pairName).join('、')}。`:
+    `暫無包含${hero}的大師以上陣容統計。依英雄與特性選出 ${rows.length} 套攻略，點人口看站位與裝備。`;
+  const version=live?`${board.source?board.source+' · ':''}大師以上 · ${board.patch} · ${stamp(board.at)}${networkState?.error?' · 上次資料':''}`:
+    adapted?'依英雄特性試組':'19.2b 攻略 · 依特性與主力搭配';
+  const score=!live?'':`<div class="routeScore">
     <span>陣容吃雞率<b>${per(d.win)}</b></span><span>前四率<b>${per(d.top4)}</b></span>
     <span>場次<b>${Number.isSafeInteger(d.games)&&d.games>0?fmtGames(d.games):'未提供'}</b></span></div>`;
   const tag=d.carry&&d.units.includes(d.carry)?` · 主力 ${esc(short(d.carry))}`:'';
   return `<div class="routeTop bar"><div><span class="routeMark">${icon('layers')}${heading}</span>
-      <h2>${esc(d.name)}</h2><small>${slots(d.units)} 人口${tag}${d.games>0&&d.games<100?' · 小樣本':''}</small></div>${score}</div>
+      <h2>${esc(d.name)}</h2><small>${slots(d.units)} 人口${tag}${live&&d.games>0&&d.games<100?' · 小樣本':''}</small></div>${score}</div>
     <p class="routeScope">${esc(scope)}</p>
     ${faces(d.units,d.carry,true,'routeFinal')}
     ${planTraits(d,badges)}

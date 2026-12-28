@@ -1,104 +1,107 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {advance,displayState,measuredRows} from '../lib/refresh.mjs';
+import {advance,displayState,trustedState} from '../lib/refresh.mjs';
+import {identity,scoped} from '../lib/master.mjs';
 import {connect,decode,unwrap} from '../lib/opgg.mjs';
-import {roster,recipes} from '../lib/catalog.mjs';
-const t=Date.parse('2026-12-27T00:00Z');
-const stats={games:500,top4Rate:'55.6%',winRate:'17.8%'};
-const decks=Array.from({length:3},(_,i)=>({...stats,name:'deck'+i,units:roster.slice(i,i+6).map(c=>c.key),avgPlace:4.17}));
-const rows=Object.keys(recipes).slice(0,6).map(itemName=>({itemName,...stats}));
-test('single item observations retain their own version status and verify counts',async()=>{
-  const x={characterId:roster[0].key,totalCount:3003,top4Count:1800,winCount:400,winRate:0.1332,top4Rate:0.5994,avgPlacement:3.9};
-  assert.deepEqual(measuredRows([x]),[[roster[0].name,59.9401,13.32,3003]]);
-  for(const change of [{itemNames:['a','b','c']},{patch:'19.3'},{top4Count:4},{totalCount:0},{characterId:'other'},{winRate:0.7}]){
-    assert.deepEqual(measuredRows([{...x,...change}]),[]);
+import {roster} from '../lib/catalog.mjs';
+const time=Date.parse('2026-12-28T00:00Z');
+const decks=Array.from({length:3},(_,i)=>({name:'guide'+i,units:roster.slice(i,i+6).map(c=>c.name),avg:4.17,win:17,top4:60,games:1000}));
+const fixture=(patch='19.3')=>({
+  time,interval:0,itemNames:async()=>({}),report:async key=>key,
+  parseBoard:()=>({patch,decks}),
+  parseHero:()=>({
+    rows:['夜色緣界','鬼索的狂暴之刃','嗜血者'].map(item=>[item,60,10,100]),
+    badges:[['@殺戮者',60,10,100]],
+    triples:[['夜色緣界','鬼索的狂暴之刃','@殺戮者',359,212,75]],
+    builds:[{items:['夜色緣界','鬼索的狂暴之刃','嗜血者'],games:250,win:20,top4:55}]
+  })
+});
+const fail=reason=>()=>{throw Error(reason)};
+test('every published measurement carries the validated scope and version',async()=>{
+  const result=await advance({},fixture());
+  const data=displayState(result);
+  assert.ok([result,data,data.board,result.pairs,...Object.values(data.gear),...Object.values(data.builds).flat()].every(scoped));
+  assert.equal(Object.keys(result.gear).length,94);
+  assert.equal(result.pairs.holders['@殺戮者'].length,94);
+  assert.deepEqual(result.pairs.heroes['魔鬥凱薩'][0].slice(3),[359,212,75]);
+  assert.equal(data.board.patch,'19.3');
+  assert.equal(data.pairTime,result.pairs.at);
+  assert.equal(data.pairs,undefined);
+  assert.equal(result.pairs.schema,3);
+});
+test('a legacy job, undated cache or lower-tier public snapshot cannot survive a failed refresh',async()=>{
+  const good=await advance({},fixture());
+  for(const rank of [undefined,'ALL','PLATINUM+','DIAMOND+']){
+    for(const old of [{...good,rank},{...good,board:{...good.board,rank}}]){
+      const input={...old,job:{mode:'item'},next:time+60000};
+      const rejected=await advance(input,{...fixture(),report:fail('rank')});
+      assert.equal(rejected.board,null);
+      assert.equal(rejected.pairs,undefined);
+      assert.deepEqual(rejected.gear,{});
+      assert.deepEqual(displayState(input).builds,{});
+      assert.equal(rejected.error,'rank');
+    }
   }
-  const cat=Object.values(recipes).slice(0,4).map((r,i)=>({name:r.en,apiName:'DA_Example'+i}));
-  const remote=async()=>({itemIds:cat.map(k=>k.apiName),has:()=>true,async call(name){
-    if(name==='tft_list_meta_decks')return {patch:'19.3',decks};
-    if(name==='tft_list_item_combinations')return {set:19,data:cat};
-    return [x];
-  }});
-  const s=await advance({},{time:t,connect:remote});
-  const info=s.gear[roster[0].name];
-  assert.equal(info.patch,null);assert.equal(info.observedDuring,'19.3');assert.equal(info.rows.length,4);
 });
-function mock(patch='19.3',gear=patch,group=false){
- return async()=>({
-   has:k=>k==='tft_get_champion_item_build',
-   async call(tool){if(tool==='tft_list_meta_decks')return {patch,decks};
-     return {patch:gear,data:group?[{...stats,items:['Shock','Tank','Sword']}]:rows}},
- });
-}
-test('deck-only refreshes reuse verified S19 recipe ids without extra catalog calls',async()=>{
-  const hero=roster[0],cat=[{name:'Jeweled Gauntlet',apiName:'DA_AliasFromCatalog'}]
-  const listing=structuredClone(decks)
-  listing[0].units[0]={key:hero.key,items:['DA_AliasFromCatalog']}
-  let calls=0
-  const remote=async()=>({itemIds:['DA_AliasFromCatalog'],has:()=>true,async call(name){
-    if(name==='tft_list_meta_decks')return {patch:'19.3',decks:listing}
-    if(name==='tft_list_item_combinations'){calls++;return {set:19,data:cat}}
-    return []
-  }})
-  const s=await advance({},{time:t,connect:remote})
-  assert.deepEqual(displayState(s).board.decks[0].loadouts,{[hero.name]:['寶石手套']})
-  const fresh=await advance({...s,gearError:null},{time:t+7*3600000,connect:remote})
-  assert.equal(fresh.error,null)
-  assert.equal(calls,1)
-  assert.deepEqual(displayState(fresh).board.decks[0].loadouts,{[hero.name]:['寶石手套']})
-  assert.ok(!JSON.stringify(displayState(fresh)).includes('DA_AliasFromCatalog'))
-})
-test('a fresh item snapshot is retained while independent three-item results are added',async()=>{
-  const cat=Object.values(recipes).slice(0,4).map((r,i)=>({name:r.en,apiName:'DA_Example'+i}));
-  const hero=roster[0], single={patch:null,source:'opgg-item',observedDuring:'19.3',at:t,rows:Object.keys(recipes).slice(0,4).map(i=>[i,50,10,500])};
-  const remote=async()=>({itemIds:cat.map(k=>k.apiName),heroIds:[hero.key],has:()=>true,async call(name){
-    if(name==='tft_list_meta_decks')return {patch:'19.3',decks};
-    if(name==='tft_list_item_combinations')return {set:19,data:cat};
-    assert.equal(name,'tft_get_champion_item_build');
-    return {data:[{characterId:hero.key,itemNames:cat.slice(0,3).map(r=>r.apiName),itemCount:150,winCount:15,top4Count:75}]};
-  }});
-  const s=await advance({board:{patch:'19.3',decks},gearChecked:t,gear:{[hero.name]:single}},{time:t+3600000,connect:remote});
-  assert.equal(s.error,null);assert.equal(s.job,undefined);assert.deepEqual(s.gear[hero.name],single);
-  assert.equal(displayState(s).builds[hero.name][0].games,150);
-  assert.equal(displayState(s).builds[hero.name][0].win,10);
+test('cache restoration checks independent item, build and emblem scopes',async()=>{
+  const s=await advance({},fixture());
+  const name='魔鬥凱薩';
+  s.gear[name].rank='ALL';
+  s.builds[name][0].rank='DIAMOND+';
+  s.pairs.rank='PLATINUM+';
+  const filtered=trustedState(s);
+  assert.ok(filtered.board);
+  assert.equal(filtered.gear[name],undefined);
+  assert.equal(filtered.builds[name],undefined);
+  assert.equal(filtered.pairs,undefined);
+  assert.equal(displayState(s).pairTime,undefined);
 });
-test('proceeds in batches, makes a new snapshot, avoids check before due',async()=>{
- let state=await advance({},{time:t,connect:mock()});
- assert.equal(state.error,null);
- assert.equal(state.board.patch,'19.3');
- assert.equal(state.board.decks.length,3);
- assert.equal(Object.keys(state.gear).length,10);
- assert.strictEqual(await advance(state,{time:t+5000}),state);
- for(let i=1;i<10;i++)state=await advance(state,{time:t+i*900000,connect:mock()});
- assert.equal(state.job,undefined);assert.equal(Object.keys(state.gear).length,94);
- assert.equal(state.gearError,null);assert.equal(displayState(state).progress,null);
+test('bad rank, upstream failure and version regression can retain only previously verified data',async()=>{
+  const saved=await advance({},fixture('19.3b'));
+  for(const reason of ['upstream','rank','patch','rate']){
+    const after=await advance(saved,{...fixture(),force:true,report:fail(reason)});
+    assert.deepEqual(after.board,saved.board);
+    assert.equal(after.error,reason);
+    assert.equal(after.pairs.observedDuring,'19.3b');
+  }
+  for(const patch of ['19.3','19.2b','20.1','']){
+    const after=await advance(saved,{...fixture(patch),force:true});
+    assert.equal(after.board.patch,'19.3b');
+    assert.equal(after.error,'patch');
+  }
 });
-test('failure, patch regression, season change, and missing patch preserve good board',async()=>{
- const a=await advance({},{time:t,connect:mock('19.4a')});
- for(const connect of [mock('19.3'),mock('20.1'),mock(null),async()=>{throw Error('rate')}]){
-  const b=await advance(a,{time:t+86400000,connect});
-  assert.ok(b.error);assert.deepEqual(b.board,a.board);assert.deepEqual(b.gear,a.gear);
- }
+test('a new patch never reuses old item data, even when requests fail',async()=>{
+  const saved=await advance({},fixture());
+  const after=await advance(saved,{...fixture('19.3b'),force:true,parseHero:fail('rank')});
+  assert.equal(after.board.patch,'19.3b');
+  assert.equal(after.gearError,'unavailable');
+  assert.equal(after.pairs,undefined);
+  assert.deepEqual(after.gear,{});
+  assert.deepEqual(after.builds,{});
 });
-test('no mixed, unlabelled or multi-item stats get promoted',async()=>{
- for(const connect of [mock('19.4','19.3'),mock('19.4',null),mock('19.4','19.4',true)]){
-   const a=await advance({},{time:t,connect});
-   assert.equal(a.board.patch,'19.4');
-   assert.equal(a.gearError,'unavailable');
-   assert.equal(Object.keys(a.gear).length,0);
- }
+test('sparse or throttled responses cannot overwrite a complete same-patch sample',async()=>{
+  const saved=await advance({},fixture());
+  let requests=0;
+  const after=await advance(saved,{...fixture(),force:true,refreshGear:true,parseHero:()=>{requests++;throw Error('rate')}});
+  assert.equal(requests,1);
+  assert.equal(after.gearError,'unavailable');
+  assert.equal(after.pairs,saved.pairs);
+  assert.deepEqual(after.gear,saved.gear);
 });
-test('reverse lookup can read one known component at a time',async()=>{
- const remote=async()=>({has:key=>key!=='tft_get_champion_item_build',async call(name,params){
-  if(name==='tft_list_meta_decks')return {patch:'19.4',decks};
-  if(name==='tft_list_item_combinations')return Object.values(recipes).map((r,i)=>({apiName:'TFT_Item_Example'+i,name:r.en}));
-  assert.match(params.item_id,/^TFT_Item_Example\d+$/);
-  return {patch:'19.4',champions:roster.slice(0,6).map(c=>({championId:c.key,...stats}))};
- }});
- let a={};
- for(let i=0;i<5;i++)a=await advance(a,{time:t+i*900000,connect:remote});
- assert.equal(a.gearError,'partial');assert.equal(Object.keys(a.gear).length,6);
- assert.equal(a.gear[roster[0].name].rows.length,36);
+test('scheduled refresh reuses same-patch equipment until due and refreshes on a new patch',async()=>{
+  const first=await advance({},fixture());
+  const next=await advance(first,{...fixture(),report:fail('rate')});
+  assert.equal(next.lastCheck,first.lastCheck);
+  assert.equal(next.error,null);
+  const recent=await advance(first,{...fixture(),time:time+5000,force:true,itemNames:fail('catalog')});
+  assert.equal(recent.pairs.at,time);
+  assert.equal(recent.error,null);
+  const changed=await advance(first,{...fixture('19.3b'),time:time+5000,force:true});
+  assert.equal(changed.pairs.at,time+5000);
+  assert.equal(changed.pairs.observedDuring,'19.3b');
+  assert.ok(Object.values(changed.gear).every(x=>x.patch==='19.3b'));
+  const due=await advance(first,{...fixture(),time:time+7*3600000});
+  assert.equal(due.pairs.at,time+7*3600000);
 });
 test('OP.GG transport supports event-stream, session and MCP response types',async()=>{
  const data='event: message\n'+'data: '+JSON.stringify({id:5,result:{x:41}})+'\n\n';

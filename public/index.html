@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0e16">
 <title>Riff 戰棋研究室｜S19 稜鏡巡演</title>
-<meta name="description" content="查詢聯盟戰棋 S19 強勢陣容、英雄技能與特性。依手上的徽章和英雄計算特性階梯，找出換牌路線。">
+<meta name="description" content="聯盟戰棋 S19 陣容與配裝統計只採大師以上場次。選英雄和徽章，查各人口站位、出裝、特性階梯與轉陣路線。">
 <link rel="icon" href="logo.svg">
 <link rel="preload" href="hero.png" as="image">
 <link rel="stylesheet" href="style.css">
@@ -14,6 +14,20 @@
 <link rel="stylesheet" href="pairs.css">
 <link rel="stylesheet" href="plans.css">
 <link rel="stylesheet" href="formation.css">
+<style>
+.guideLevel{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid #5e5280;border-radius:9px;color:#d7c5ff;background:#302844;font-weight:750}
+#guideList .num{font-family:inherit;font-size:.91rem}
+.rateHead button:disabled{color:var(--muted);cursor:default}
+@media(max-width:560px){
+ .guideLevel{width:28px;height:28px}
+ #guideList .num{font-size:.84rem;gap:4px}
+ #guideList .summary{grid-template-columns:30px 0 minmax(0,1fr) minmax(0,1.35fr) minmax(0,.45fr) 46px}
+}
+@media(max-width:375px){
+ #guideList .num{flex-direction:column;align-items:flex-start;gap:2px}
+ #guideList .summary .num:nth-child(6){align-items:flex-end}
+}
+</style>
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body>
@@ -23,7 +37,7 @@
 <div class="quick"><button data-do="search" aria-label="全站搜尋" title="搜尋英雄、特性與陣容（/）"></button><button data-do="saves" aria-label="我的收藏" title="我的收藏"></button></div>
 </div></header>
 <main id="main" class="wrap"></main>
-<footer class="wrap"><span>S19 稜鏡巡演　·　攻略版本 19.2b</span><button data-do="sources">資料來源與計算方式</button></footer>
+<footer class="wrap"><span>S19 稜鏡巡演　·　攻略 19.2b　·　統計僅限大師以上</span><button data-do="sources">資料來源與計算方式</button></footer>
 <dialog id="modal" aria-label="詳細資訊"></dialog>
 <div id="toast" role="status"></div>
 <script src="roster.js"></script>
