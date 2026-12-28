@@ -52,7 +52,10 @@ for(const kind of ['artifact','radiant']){
   const stats=Object.values(display.gear).flatMap(g=>g.rows).filter(([name])=>special[name]?.kind===kind);
   const sample=kaisa.filter(r=>r.slice(0,3).some(n=>special[n]?.kind===kind));
   console.log('MASTER+',kind,'items',new Set(stats.map(r=>r[0])).size,'singles',stats.length,'triples',countSpecial(kind,triples),'凱莎＋鬼索',sample.length,JSON.stringify(sample.slice(0,2)));
-  if(process.env.GITHUB_ACTIONS&&(!stats.length||!countSpecial(kind,triples)))throw Error('Missing '+kind+' coverage; keeping previous deployment');
+  // OP.GG can supply Radiant singles but no Radiant builds at all.
+  // Only allow that case if the unfiltered report confirms the absence.
+  const singleOnly=kind==='radiant'&&state.pairs?.audit?.builds>0&&state.pairs.audit.radiant===0;
+  if(process.env.GITHUB_ACTIONS&&(!stats.length||(!countSpecial(kind,triples)&&!singleOnly)))throw Error('Missing '+kind+' coverage; keeping previous deployment');
 }
 console.log('MASTER+ sample',JSON.stringify(morde.slice(0,2)));
 if(process.env.GITHUB_ACTIONS&&(!display.board||!triples.length||count<Math.ceil(roster.length*.75))){

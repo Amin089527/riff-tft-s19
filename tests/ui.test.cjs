@@ -449,6 +449,26 @@ function runTests(){
   actions.pairPick(goldGloves);visitSelection([goldGloves],kaisa);
   assert.equal(pairState.mode,'holders');
   assert.equal(pairState.results[0].games,170);
+  // Live reports may include Radiant singles but omit every Radiant triple.
+  pairData={...pairScope,heroes:{[kaisa]:[[blade,gem,b,400,270,130]]}};
+  pairChoose([blade],kaisa);visitSelection([blade],kaisa);
+  actions.pairFilter('radiant');
+  assert.equal(pairState.results.length,0);
+  const singlesOnly=$('#pairResults').innerHTML;
+  verify(singlesOnly);
+  assert.match(singlesOnly,/金裝單件參考/);
+  assert.match(singlesOnly,/未限定同時持有鬼索的狂暴之刃/);
+  assert.ok(singlesOnly.includes(gold)&&singlesOnly.includes('222'));
+  assert.ok(!singlesOnly.includes(goldGloves)&&!singlesOnly.includes('class="pairBest"'));
+  pairChoose([gold],kaisa);visitSelection([gold],kaisa);
+  const guideOnly=$('#pairResults').innerHTML;
+  verify(guideOnly);
+  assert.match(guideOnly,/金裝組合的實際勝率未知/);
+  assert.ok(guideOnly.includes('已選裝備單件參考')&&guideOnly.includes(gem));
+  assert.equal(pairState.results.length,0);
+  pairChoose([gem,gold],kaisa);visitSelection([gem,gold],kaisa);
+  assert.ok($('#pairResults').innerHTML.includes('金裝組合的實際勝率未知'));
+  assert.equal(pairState.results.length,0);
   assert.deepEqual([...formationSteps(dance,hero,[goldGloves])[8].gear[hero]],[goldGloves]);
   const specialSteps=formationSteps(dance,hero,[slayer],[wits,gold]);
   verifyFormation(dance,specialSteps);

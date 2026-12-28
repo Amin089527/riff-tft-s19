@@ -163,6 +163,18 @@ test('Master+ artifact and radiant identities stay distinct even in mixed builds
   assert.deepEqual(result.triples,[['智慧末刃','鬼索的狂暴之刃','聖光鬼索的狂暴之刃',250,185,80],['@殺戮者','昇華護符','聖光鬼索的狂暴之刃',140,97,40]]);
   assert.deepEqual(result.builds[0].items,result.triples[0].slice(0,3));
 });
+test('source build audit distinguishes single-only Radiant reports from rejected builds',()=>{
+  const audit={builds:0,radiant:0},gold='DA_GuinsoosRagebladeRadiant';
+  const sample=champion(d=>{
+    d.recommendations.push(stat([gold],130,71,13));
+    d.builds=[stat([edge,rage,blood],230,121,60)];
+  });
+  assert.ok(parseHero(sample,hero,patch,byId,audit).rows.some(r=>r[0]==='聖光鬼索的狂暴之刃'));
+  assert.deepEqual(audit,{builds:1,radiant:0});
+  const invalid=champion(d=>{d.builds=[stat([edge,gold,'DA_Unknown'],100,64,14)]});
+  assert.deepEqual(parseHero(invalid,hero,patch,byId,audit).triples,[]);
+  assert.deepEqual(audit,{builds:2,radiant:1});
+});
 test('random radiant gloves, unique duplicates and unrecognized artifacts cannot produce recommendations',()=>{
   const gloves='DA_ThiefsGlovesRadiant',collector='DA_Artifact_GoldCollector';
   const result=read(champion(d=>{

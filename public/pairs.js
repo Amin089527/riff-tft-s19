@@ -182,6 +182,38 @@ function pairBest(r,all,key){
    '<div class="pairFinish">'+r.rest.map(pairCell).join('<i>＋</i>')+'</div>'+
    '<div class="pairScore"><b>吃雞率 '+per(r.win)+'</b><span>前四率 '+per(r.top4)+'</span><span>'+fmtGames(r.games)+' 場</span>'+(r.games<100?'<strong>小樣本，排名容易波動</strong>':'')+'<button class="toRanking" data-do="jumpFormation">看站位配裝'+icon('grid')+'</button><button class="toRanking" data-do="allBuilds">看配裝排名'+icon('down')+'</button></div>'+note+'</section>';
 }
+// Keep single-item observations separate from results and from board recommendations.
+function pairSpecialReference(hero){
+  const p=pairState, g=networkState?.gear?.[hero];
+  if(!hero||!pairScopeOK(pairData)||!masterScope(g)||g.patch!==pairData.observedDuring)return '';
+  const byKind=['artifact','radiant'].includes(p.filter);
+  const category=p.filter==='radiant'?'金裝':'神器';
+  let rows=g.rows.filter(([n])=>!isGloves(n)&&(byKind?
+    itemKind(n)===p.filter&&!(SPECIAL_ITEMS[n]?.unique&&p.owned.includes(n)):
+    p.owned.includes(n)&&SPECIAL_ITEMS[n])).map(([name,top4,win,games])=>({name,top4,win,games}));
+  if(!rows.length)return '';
+  rows.sort((a,b)=>pairCompare(a,b,p.sort));
+  const all=rows.length;
+  if(byKind)rows=rows.filter(r=>r.games>=p.min);
+  const title=esc(hero)+' · '+(byKind?category:'已選裝備')+'單件參考';
+  const list=rows.slice(0,p.limit).map(r=>'<div class="pairSoloLine">'+pairCell(r.name)+
+    '<div class="pairNums">'+[['win','吃雞率',per(r.win)],['top4','前四率',per(r.top4)],['games','場次',fmtGames(r.games)]].map(([k,label,value])=>'<span class="'+(k===p.sort?'emph':'')+'"><small>'+label+'</small><b>'+value+'</b></span>').join('')+'</div>'+
+    (r.games<100?'<small>樣本少</small>':'')+'</div>').join('');
+  const more=rows.length>p.limit?btn('pairNext','再看 '+Math.min(10,rows.length-p.limit)+' 件','down','pairNext'):
+    all>rows.length?btn('pairAny','看所有場次','chart'):'';
+  return '<section class="pairSolo"><h3>'+title+'</h3><p>每列只統計這位英雄持有該件裝備的對局，另外兩格不限。'+
+    (byKind?'未限定同時持有'+p.owned.map(pairName).map(esc).join('、')+'。':'')+
+    (byKind&&p.owned.length===1?'點裝備可設為第二件。':'')+'</p>'+(list?'<div class="pairList">'+list+'</div>':'<p>單件樣本也未達場次門檻。</p>')+more+'</section>';
+}
+function pairRadiantGuide(hero){
+  const p=pairState;
+  if(!hero||p.filter!=='all'||!p.owned.some(n=>itemKind(n)==='radiant'))return '';
+  const bases=p.owned.map(n=>SPECIAL_ITEMS[n]?.base||n);
+  const match=pairRows(pairData,bases,hero,false).filter(r=>r.games>=p.min&&r.rest.every(n=>itemKind(n)==='item')).sort((a,b)=>b.games-a.games)[0];
+  if(!match)return '';
+  return '<div class="pairGuide"><b>補裝建議 · 參考一般版搭配</b><div class="pairFinish">'+match.rest.map(pairCell).join('<i>＋</i>')+
+    '</div><p>依'+esc(hero)+'持有'+bases.map(pairName).map(esc).join('、')+'時最常見的普通成裝搭配推選。金裝組合的實際勝率未知。</p></div>';
+}
 function drawPairs(){
   const p=pairState, box=$('#pairResults');
   if(!box||view!=='gear')return;
@@ -220,9 +252,12 @@ function drawPairs(){
     const intrinsic=p.hero&&!byCost&&p.owned.some(n=>n.startsWith('@')&&who[p.hero].traits.includes(n.slice(1)));
     let reason=data.length?'沒有達到門檻的組合。最多只有 '+fmtGames(Math.max(...data.map(r=>r.games)))+' 場。':intrinsic?'這位英雄已經有該特性，無法再戴同一枚徽章。':'大師以上樣本中沒有符合條件的配裝。';
     const help=sets&&!data.length&&p.filter!=='all'?btn('pairFilter','看全部搭配','chart','','all'):data.length?btn('pairAny','看所有場次','chart'):locked?btn('pairOpen','改選裝備','swap','',single?'0':'1'):p.hero?btn('pairFocus','查看其他英雄','users','',''):!single?btn('pairRemove','只保留第一件','minus','','1'):canCompare&&sets?btn('pairMode','看誰適合拿','users','','holders'):btn('pairOpen','改選裝備','swap','','0');
-    const solo=locked&&single&&sets?holders.find(x=>x.name===locked):null;
+    const special=sets&&!data.length&&!intrinsic&&p.filter!=='normal'?pairSpecialReference(locked):'';
+    const guide=sets&&!data.length&&!intrinsic?pairRadiantGuide(locked):'';
+    if(special||guide)reason='OP.GG 大師以上暫無符合條件的三件套';
+    const solo=!special&&locked&&single&&sets?holders.find(x=>x.name===locked):null;
     const note=solo?'<p>單件參考 · '+esc(locked)+'持有'+esc(pairName(first))+'，其他兩格不限。吃雞率 '+per(solo.win)+'，前四率 '+per(solo.top4)+'，共 '+fmtGames(solo.games)+' 場。'+(solo.games<100?'小樣本，僅供參考。':'')+'</p>':'';
-    html+='<div class="panel pairNone"><h3>'+reason+'</h3>'+note+help+'</div>'+planBlock();
+    html+='<div class="panel pairNone"><h3>'+reason+'</h3>'+guide+note+special+help+'</div>'+planBlock();
   }else{
     const r=ranked[0], key=criteria.find(x=>x[0]===p.sort)[1];
     const stat=p.sort==='games'?fmtGames(r.games)+' 場':per(r[p.sort]);
