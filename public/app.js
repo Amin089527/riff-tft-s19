@@ -402,7 +402,11 @@ function gearAdvice(c,g){
 function gearRanking(g){
   const {part}=gearView;
   const matches=n=>!part||RECIPES[n].parts.includes(part);
-  const list=g.stats.filter(r=>matches(r[0]));
+  const matching=g.stats.filter(r=>matches(r[0]));
+  const enough=matching.filter(r=>r[3]>=100);
+  const list=gearView.allSamples||!enough.length?matching:enough;
+  const sampleButton=enough.length&&enough.length<matching.length
+    ?`<button class="link" data-do="gearSamples" aria-pressed="${!!gearView.allSamples}">${gearView.allSamples?'只看至少 100 場':'另看 '+(matching.length-enough.length)+' 件小樣本裝備'}</button>`:'';
   const choices=[1,2,3].filter(k=>list.some(r=>Number.isFinite(r[k])));
   const sort=choices.includes(gearView.sort)?gearView.sort:choices[0];
   if(sort)list.sort((a,b)=>(b[sort]??-1)-(a[sort]??-1)||b[3]-a[3]);
@@ -418,7 +422,9 @@ function gearRanking(g){
       ${items.includes(gearView.expanded)?recipe(gearView.expanded,g):''}`;
   }
   const metric=sort===3?fmtGames(best[3])+' 場':per(best[sort]);
-  return filters+`<p class="rankLead">大師以上 · ${comparable.length>1?`在 ${comparable.length} 件可比較的裝備中，<b>${gearLabel(best[0])}</b>的${labels[sort]}最高，為 ${metric}。`:`只有 <b>${gearLabel(best[0])}</b> 有${labels[sort]}資料（${metric}）。`}</p>
+  const threshold=!enough.length?'符合條件的裝備都少於 100 場，僅供參考':gearView.allSamples?'不限場次':'每件至少 100 場';
+  return filters+`<div class="bar"><small>大師以上 · ${threshold}</small>${sampleButton}</div>
+   <p class="rankLead">${comparable.length>1?`在 ${comparable.length} 件可比較的裝備中，<b>${gearLabel(best[0])}</b>的${labels[sort]}最高，為 ${metric}。`:`只有 <b>${gearLabel(best[0])}</b> 有${labels[sort]}資料（${metric}）。`}${best[3]<100?'這件只有 '+fmtGames(best[3])+' 場，排名容易波動。':''}</p>
    <small>點欄名由高到低排序，點裝備展開配方。「—」表示沒有該項資料，不列入該欄比較。</small>
    <div class="rateTable"><div class="rateRow rateHead"><b>裝備</b>${[1,2,3].map(k=>`<button data-do="gearSort" data-key="${k}" aria-pressed="${k===sort}" ${choices.includes(k)?'':'disabled'}>${labels[k]}${k===sort?icon('down'):''}</button>`).join('')}</div>
    ${list.map(([n,t,w,num])=>`<button data-do="gearExpand" data-key="${esc(n)}" aria-expanded="${n===gearView.expanded}" class="rateRow gearLine"><span>${gearPic(n)}${gearLabel(n)}</span><b>${per(t)}</b><span>${per(w)}</span><span>${fmtGames(num)}</span></button>${n===gearView.expanded?recipe(n,g):''}`).join('')}</div>`;
@@ -548,6 +554,7 @@ const exampleUnits=['莉莉亞','妮可','希格斯','路西恩','巴德','梅�
 const actions={
   gearTab(k){gearView.tab=k;gearRefresh();modal.scrollTop=0},
   gearSort(k){gearView.sort=Number(k);gearView.expanded='';gearRefresh()},
+  gearSamples(){gearView.allSamples=!gearView.allSamples;gearView.expanded='';gearRefresh()},
   gearItem(n){gearView.item=n;gearRefresh();const box=$('#gearPanel .recipe');if(box&&box.getBoundingClientRect&&box.getBoundingClientRect().bottom>modal.getBoundingClientRect().bottom)box.scrollIntoView({block:'nearest'})},
   gearPart(n){gearView.part=gearView.part===n?'':n;gearView.expanded='';gearRefresh()},
   gearExpand(n){gearView.expanded=gearView.expanded===n?'':n;gearRefresh();const detail=$('#gearPanel .recipe');if(gearView.expanded&&detail)detail.scrollIntoView({block:'nearest'})},

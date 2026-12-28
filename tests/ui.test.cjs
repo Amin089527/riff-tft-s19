@@ -93,6 +93,17 @@ function runTests(){
   }
   assert.equal(checked,CHAMPS.length*5);
   assert.equal(compared,CHAMPS.length*Object.keys(RECIPES).length);
+  champion('賈克斯');
+  GEAR['賈克斯'].stats=[['嗜血者',100,100,1],['夜色緣界',60,20,100]];
+  actions.gearTab('rates');
+  assert.match($('#gearPanel').innerHTML,/每件至少 100 場/);
+  assert.doesNotMatch($('#gearPanel').innerHTML,/100\.0%/);
+  actions.gearSamples();
+  assert.match($('#gearPanel').innerHTML,/這件只有 1 場/);
+  actions.gearSamples();
+  GEAR['賈克斯'].stats=[['嗜血者',100,100,1]];
+  actions.gearTab('rates');
+  assert.match($('#gearPanel').innerHTML,/都少於 100 場/);
   for(const g of Object.values(GEAR))g.stats=[];
   networkState=null;
   console.log('Validated',checked,'guide slots,',compared,'item stats, 752 component filters, 78 comp items');

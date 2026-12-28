@@ -68,6 +68,7 @@ const notes=[
   '上次檢查（UTC） '+new Date(state.lastCheck).toISOString(),
   '陣容版本 '+(display.board?.patch||'無可用資料')+' ｜全球大師以上積分對戰 '+(display.board?.decks?.length||0)+' 套',
   '同版單件裝備統計 '+count+' / '+roster.length+' 位英雄，共 '+Object.values(display.gear).reduce((n,r)=>n+r.rows.length,0)+' 筆',
+  '有三件套統計的英雄 '+Object.keys(state.pairs?.heroes||{}).length+' 位',
   '裝備查詢 '+triples.length+' 組，含轉職 '+badges.length+' 組、保鑣 '+guards.length+' 組、單徽章 '+Object.keys(state.pairs?.holders||{}).length+' 種。',
   '同步狀態 '+(display.error||display.gearError||'已完成')
 ].join('\n\n');

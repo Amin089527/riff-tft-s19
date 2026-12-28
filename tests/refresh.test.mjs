@@ -29,6 +29,14 @@ test('every published measurement carries the validated scope and version',async
   assert.equal(data.pairs,undefined);
   assert.equal(result.pairs.schema,3);
 });
+test('a hero with single items only is still covered without made-up triples',async()=>{
+  const f=fixture();
+  const state=await advance({},{...f,parseHero:key=>key==='DA_Gnar19'?{...f.parseHero(),triples:[],builds:[]}:f.parseHero()});
+  assert.equal(state.gear['吶兒'].rows.length,3);
+  assert.equal(state.pairs.heroes['吶兒'],undefined);
+  assert.equal(state.builds['吶兒'],undefined);
+  assert.equal(Object.keys(state.gear).length,94);
+});
 test('a legacy job, undated cache or lower-tier public snapshot cannot survive a failed refresh',async()=>{
   const good=await advance({},fixture());
   for(const rank of [undefined,'ALL','PLATINUM+','DIAMOND+']){

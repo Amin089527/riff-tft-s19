@@ -59,6 +59,14 @@ function champion(change = () => {}) {
 }
 const read = html => parseHero(html, hero, patch, byId)
 
+test('a missing build table does not discard verified single-item and emblem results',()=>{
+  const data=read(champion(d=>{d.builds=[]}))
+  assert.equal(data.rows.length,3)
+  assert.equal(data.badges.length,2)
+  assert.deepEqual(data.triples,[])
+  assert.deepEqual(data.builds,[])
+})
+
 test('Master+ comps use the report patch, roster keys and labeled stats', () => {
   const result = parseBoard(board())
   assert.equal(result.patch, patch)
