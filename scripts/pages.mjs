@@ -1,7 +1,8 @@
+import {special,isEquipment} from '../lib/equipment.mjs';
 import {mkdir,readFile,writeFile,appendFile,rename,rm} from 'node:fs/promises';
 import {advance,displayState,trustedState} from '../lib/refresh.mjs';
 import {scoped} from '../lib/master.mjs';
-import {roster,recipes} from '../lib/catalog.mjs';
+import {roster} from '../lib/catalog.mjs';
 
 const cacheFile='.cache/state.json';
 const origin=process.env.PAGES_URL;
@@ -38,13 +39,21 @@ const state=await advance(await lastSaved(),{force:true});
 const display=displayState(state);
 const heroes=new Set(roster.map(h=>h.name));
 for(const [n,r] of Object.entries(display.gear)){
-  if(!heroes.has(n)||!Array.isArray(r.rows)||r.rows.some(row=>!Object.hasOwn(recipes,row[0])))throw Error('Invalid item data');
+  if(!heroes.has(n)||!Array.isArray(r.rows)||r.rows.some(row=>!isEquipment(row[0])))throw Error('Invalid item data');
 }
 const triples=Object.values(state.pairs?.heroes||{}).flat();
 const badges=triples.filter(r=>r.slice(0,3).some(x=>x.startsWith('@')));
 const guards=badges.filter(r=>r.slice(0,3).includes('@保鑣'));
 const morde=(state.pairs?.heroes?.['魔鬥凱薩']||[]).filter(r=>r.slice(0,3).includes('@殺戮者'));
 const count=Object.keys(display.gear).length;
+const countSpecial=(kind,rows)=>rows.filter(row=>row.slice(0,3).some(n=>special[n]?.kind===kind)).length;
+const kaisa=(state.pairs?.heroes?.['凱莎']||[]).filter(r=>r.slice(0,3).includes('鬼索的狂暴之刃'));
+for(const kind of ['artifact','radiant']){
+  const stats=Object.values(display.gear).flatMap(g=>g.rows).filter(([name])=>special[name]?.kind===kind);
+  const sample=kaisa.filter(r=>r.slice(0,3).some(n=>special[n]?.kind===kind));
+  console.log('MASTER+',kind,'items',new Set(stats.map(r=>r[0])).size,'singles',stats.length,'triples',countSpecial(kind,triples),'凱莎＋鬼索',sample.length,JSON.stringify(sample.slice(0,2)));
+  if(process.env.GITHUB_ACTIONS&&(!stats.length||!countSpecial(kind,triples)))throw Error('Missing '+kind+' coverage; keeping previous deployment');
+}
 console.log('MASTER+ sample',JSON.stringify(morde.slice(0,2)));
 if(process.env.GITHUB_ACTIONS&&(!display.board||!triples.length||count<Math.ceil(roster.length*.75))){
   throw Error('Incomplete Master+ dataset, previous deployment preserved. '+(display.error||display.gearError||'coverage'));
@@ -70,6 +79,7 @@ const notes=[
   '同版單件裝備統計 '+count+' / '+roster.length+' 位英雄，共 '+Object.values(display.gear).reduce((n,r)=>n+r.rows.length,0)+' 筆',
   '有三件套統計的英雄 '+Object.keys(state.pairs?.heroes||{}).length+' 位',
   '裝備查詢 '+triples.length+' 組，含轉職 '+badges.length+' 組、保鑣 '+guards.length+' 組、單徽章 '+Object.keys(state.pairs?.holders||{}).length+' 種。',
+  '三件套中含神器 '+countSpecial('artifact',triples)+' 組，含金裝 '+countSpecial('radiant',triples)+' 組。',
   '同步狀態 '+(display.error||display.gearError||'已完成')
 ].join('\n\n');
 console.log(notes);

@@ -19,6 +19,21 @@ function runTests(){
   assert.equal(Object.keys(RECIPES).length,36);
   assert.equal(Object.keys(ITEM_ART).length,44);
   assert.equal(Object.keys(GEAR).length,94);
+  const specialNames=Object.keys(SPECIAL_ITEMS);
+  assert.equal(specialNames.length,68);
+  assert.equal(specialNames.filter(n=>itemKind(n)==='artifact').length,32);
+  assert.equal(specialNames.filter(n=>itemKind(n)==='radiant').length,36);
+  assert.equal(new Set(specialNames.map(n=>SPECIAL_ITEMS[n].id)).size,specialNames.length);
+  for(const name of specialNames){
+    const item=SPECIAL_ITEMS[name],card=recipe(name,GEAR['凱莎']);
+    verify(card);
+    assert.ok(pairKnown(name)&&!Object.hasOwn(RECIPES,name),name);
+    assert.deepEqual(item.parts,[]);
+    assert.ok(card.includes(item.id+'.png')&&card.includes(esc(item.effect)),name);
+    assert.match(card,/無法用散件直接合成/);
+    assert.doesNotMatch(card,/class="pair"/);
+    if(item.kind==='radiant')assert.ok(Object.hasOwn(RECIPES,item.base),name);
+  }
   // Bundled guides must stay usable without surfacing historical rank data.
   assert.ok(!networkState?.board);
   for(const comp of COMPS){
@@ -161,13 +176,13 @@ function runTests(){
  console.log('Checked update badge, fallback, sort, deck safety, calculator and pivot.');
 
   const e='@保鑣',a='嗜血者',b='泰坦的決意',other='@奧術大師';
-  const pairScope={...scope,schema:3,at:envelope.pairTime,observedDuring:board.patch};
+  const pairScope={...scope,schema:4,at:envelope.pairTime,observedDuring:board.patch};
   const pairs={...pairScope,heroes:{
     '菲艾':[[e,a,b,500,300,125],[b,e,a,3,3,3],[e,a,other,700,500,350],[e,b,b,600,500,105],[a,b,'未辨識',20,4,1]],
     '妮可':[[a,b,e,350,195,115],[b,a,b,250,123,23],[a,b,e,200,100,250]],
     '莉莉亞':[[a,b,e,222,111,95]],'無此角色':[[a,b,e,250,111,20]]
   },holders:{[e]:[['菲艾',80,32,1234],['莉莉亞',52,12,100]]}};
-  for(const change of [...excludedRanks.map(rank=>({rank})),{schema:2},{observedDuring:'19.2b'},{at:pairs.at-1}]){
+  for(const change of [...excludedRanks.map(rank=>({rank})),{schema:2},{schema:3},{observedDuring:'19.2b'},{at:pairs.at-1}]){
     assert.deepEqual(pairRows({...pairs,...change},[e]),[]);
   }
   assert.equal(pairRows(pairs,[e]).length,4);
@@ -326,7 +341,7 @@ function runTests(){
         const items=gear[n];
         assert.ok(Array.isArray(items)&&items.length>=1&&items.length<=3,context+' '+n);
         assert.ok(items.every(pairKnown),context+' '+n);
-        if(items.includes('竊賊手套'))assert.equal(items.length,1,context);
+        if(items.some(isGloves))assert.equal(items.length,1,context);
         const badges=items.filter(i=>i.startsWith('@'));
         assert.equal(new Set(badges).size,badges.length,context);
         assert.ok(badges.every(i=>!pairIntrinsic(n,i)),context+' '+n);
@@ -358,9 +373,95 @@ function runTests(){
   for(const n of dance.units)assert.ok(boardHTML.includes(n),n);
   for(const item of [slayer,blade,mercury])assert.ok(boardHTML.includes(pairName(item)),item);
   console.log('Checked 28-hex positioning, population changes and legal gear for all guides.');
+
+  // Kai'Sa with an ordinary Rageblade can query either special category.
+  // The ordinary and radiant versions are distinct in both the URL and the samples.
+  const kaisa='凱莎',wits='智慧末刃',gold='聖光鬼索的狂暴之刃',goldGloves='聖光竊賊手套';
+  const kaisaGear={...snapshot,rows:[[blade,56,14,4000],[wits,62,24,350],[gold,60,21,222],[goldGloves,49,9,170]]};
+  const kaisaBuild={...build,items:[blade,wits,a]};
+  const sample={...envelope,gear:{[kaisa]:kaisaGear},builds:{[kaisa]:[kaisaBuild]}};
+  for(const rank of excludedRanks){
+    const rejected=syncedData({...sample,gear:{[kaisa]:{...kaisaGear,rank}},builds:{[kaisa]:[{...kaisaBuild,rank}]}});
+    assert.ok(!rejected.gear[kaisa]&&!rejected.builds[kaisa]);
+  }
+  networkState=syncedData(sample);
+  assert.deepEqual(networkState.gear[kaisa].rows,kaisaGear.rows);
+  assert.deepEqual(networkState.builds[kaisa][0].items,kaisaBuild.items);
+  GEAR[kaisa].stats=networkState.gear[kaisa].rows;
+  GEAR[kaisa].builds=networkState.builds[kaisa];
+  champion(kaisa);
+  verify(modal.innerHTML);
+  assert.match(modal.innerHTML,/data-do="heroArtifact"/);
+  assert.match(modal.innerHTML,/data-do="heroRadiant"/);
+  actions.gearTab('rates');
+  for(const [kind,names] of [['artifact',[wits]],['radiant',[gold,goldGloves]],['item',[blade]]]){
+    actions.gearKind(kind);
+    const table=$('#gearPanel').innerHTML;
+    verify(table);
+    assert.equal((table.match(/data-do="gearExpand"/g)||[]).length,names.length);
+    for(const n of names)assert.ok(table.includes('data-key="'+n+'"'));
+    actions.gearExpand(names[0]);
+    if(kind!=='item'){
+      assert.match($('#gearPanel').innerHTML,/data-do="heroOwned"/);
+      assert.ok($('#gearPanel').innerHTML.includes(esc(SPECIAL_ITEMS[names[0]].effect)));
+    }
+  }
+  pairData={...pairScope,heroes:{[kaisa]:[
+    [blade,wits,a,200,122,44],[blade,gold,b,300,200,90],[blade,gem,b,400,270,130],
+    [blade,wits,e,200,165,90],[blade,goldGloves,b,800,799,797]
+  ]}};
+  pairState.readAt=Date.now();
+  for(const rank of excludedRanks)assert.deepEqual(pairRows({...pairData,rank},[blade],kaisa),[]);
+  assert.equal(pairRows(pairData,[blade],kaisa).length,3);
+  assert.equal(pairRows(pairData,[blade],kaisa,true).length,4);
+  assert.deepEqual(pairRows(pairData,[gold],kaisa).map(r=>r.rest),[[blade,b]]);
+  assert.deepEqual(pairHolders(wits).map(r=>[r.name,r.win,r.games]),[[kaisa,24,350]]);
+  assert.deepEqual(pairHolders(gold).map(r=>[r.name,r.win,r.games]),[[kaisa,21,222]]);
+  assert.equal(pairAddress([blade],kaisa),'gear?h=DA_Kaisa19&i='+encodeURIComponent(blade));
+  location.hash='#'+pairAddress([blade],kaisa);visitSelection([blade],kaisa);
+  assert.equal(pairState.filter,'all');
+  assert.equal(pairState.results.length,3);
+  for(const [kind,items,win] of [['artifact',[wits,a],22],['radiant',[gold,b],30],['normal',[gem,b],32.5]]){
+    actions.pairFilter(kind);
+    verify($('#pairResults').innerHTML);
+    assert.equal(pairState.filter,kind);
+    assert.equal(pairState.results.length,1);
+    assert.deepEqual(pairState.results[0].rest,items);
+    assert.equal(pairState.results[0].win,win);
+  }
+  actions.pairFilter('all');assert.equal(pairState.results.length,3);
+  actions.pairOpen('1');
+  for(const [kind,item] of [['artifact',wits],['radiant',gold]]){
+    actions.pairKind(kind);
+    const choices=$('#pairPickList').innerHTML;
+    verify(choices);
+    assert.ok(choices.includes('data-key="'+item+'"'));
+    assert.ok(!choices.includes('data-key="'+goldGloves+'"'));
+  }
+  actions.pairPick(gold);visitSelection([blade,gold],kaisa);
+  assert.deepEqual(pairState.results.map(r=>r.rest),[[b]]);
+  actions.heroArtifact(kaisa);assert.equal(pairState.kind,'artifact');
+  actions.pairPick(wits);visitSelection([wits],kaisa);
+  assert.deepEqual(pairState.results.map(r=>r.rest),[[blade,a]]);
+  actions.pairInfo(wits);verify(modal.innerHTML);
+  assert.ok(modal.innerHTML.includes(esc(SPECIAL_ITEMS[wits].effect)));
+  actions.heroRadiant(kaisa);assert.equal(pairState.kind,'radiant');
+  actions.pairPick(goldGloves);visitSelection([goldGloves],kaisa);
+  assert.equal(pairState.mode,'holders');
+  assert.equal(pairState.results[0].games,170);
+  assert.deepEqual([...formationSteps(dance,hero,[goldGloves])[8].gear[hero]],[goldGloves]);
+  const specialSteps=formationSteps(dance,hero,[slayer],[wits,gold]);
+  verifyFormation(dance,specialSteps);
+  for(const step of specialSteps.filter(s=>s.holder)){
+    assert.deepEqual([...step.gear[step.holder]].sort(),[slayer,wits,gold].sort());
+  }
+  const specialBoard=formationBlock('guide',dance,hero,[slayer],[wits,gold]);
+  verify(specialBoard);
+  assert.ok(specialBoard.includes(wits)&&specialBoard.includes(gold));
+  console.log('Checked 68 special items, Master+ samples, item categories, shared links and board transfers.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
-const scripts=['roster','meta','solver','app','live','pairs','plans','formation'].map(readJS).join('\n');
+const scripts=['roster','meta','special','solver','app','live','pairs','plans','formation'].map(readJS).join('\n');
 vm.runInNewContext(scripts+'\n;('+runTests.toString()+')()',{
   URLSearchParams,
   console,verify,assert,setInterval(){},fetch:async()=>Response.json({}),AbortSignal,Response,document:{querySelector:mock,addEventListener(){}},window:{scrollTo(){},addEventListener(){}},location:{hash:''},history:{replaceState(){}},setTimeout:f=>f(),clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},performance

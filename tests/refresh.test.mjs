@@ -27,7 +27,7 @@ test('every published measurement carries the validated scope and version',async
   assert.equal(data.board.patch,'19.3');
   assert.equal(data.pairTime,result.pairs.at);
   assert.equal(data.pairs,undefined);
-  assert.equal(result.pairs.schema,3);
+  assert.equal(result.pairs.schema,4);
 });
 test('a hero with single items only is still covered without made-up triples',async()=>{
   const f=fixture();

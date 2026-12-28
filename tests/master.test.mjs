@@ -151,3 +151,25 @@ test('bad observations cannot change single items or exact build counts', () => 
   })
   assert.deepEqual(read(unknown), expected)
 })
+
+test('Master+ artifact and radiant identities stay distinct even in mixed builds with emblems',()=>{
+  const wits='DA_Artifact_WitsEnd',gold='DA_GuinsoosRagebladeRadiant',talisman='DA_Item_Artifact_TalismanOfAscension';
+  const result=read(champion(d=>{
+    d.recommendations.push(stat([wits],102,53,12),stat([gold],130,71,13),stat([talisman],200,141,75));
+    d.builds=[stat([wits,rage,gold],250,185,80),stat([slayer,talisman,gold],140,97,40)];
+  }));
+  assert.deepEqual(result.rows.find(r=>r[0]==='聖光鬼索的狂暴之刃').slice(2),[10,130]);
+  assert.equal(result.rows.find(r=>r[0]==='鬼索的狂暴之刃')[3],800);
+  assert.deepEqual(result.triples,[['智慧末刃','鬼索的狂暴之刃','聖光鬼索的狂暴之刃',250,185,80],['@殺戮者','昇華護符','聖光鬼索的狂暴之刃',140,97,40]]);
+  assert.deepEqual(result.builds[0].items,result.triples[0].slice(0,3));
+});
+test('random radiant gloves, unique duplicates and unrecognized artifacts cannot produce recommendations',()=>{
+  const gloves='DA_ThiefsGlovesRadiant',collector='DA_Artifact_GoldCollector';
+  const result=read(champion(d=>{
+    d.recommendations.push(stat([gloves],102,53,12));
+    d.builds=[stat([gloves,rage,edge],200,131,64),stat([collector,collector,edge],150,105,47),stat(['DA_Artifact_Unknown',rage,blood],130,89,42)];
+  }));
+  assert.ok(result.rows.some(r=>r[0]==='聖光竊賊手套'));
+  assert.deepEqual(result.triples,[]);
+  assert.deepEqual(result.builds,[]);
+});

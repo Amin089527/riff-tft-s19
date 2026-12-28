@@ -88,8 +88,9 @@ function formGrid(units,tank,holder,carry){
 
 function formKit(deck,guide,n){
   const sample=deck.loadouts?.[n];
-  if(Array.isArray(sample)&&sample.length&&sample.length<=3&&sample.every(k=>typeof k==='string'&&Object.hasOwn(RECIPES,k))){
-    return sample.includes('竊賊手套')?['竊賊手套']:[...sample];
+  if(Array.isArray(sample)&&sample.length&&sample.length<=3&&sample.every(k=>typeof k==='string'&&(Object.hasOwn(RECIPES,k)||Object.hasOwn(SPECIAL_ITEMS,k)))){
+    const gloves=sample.find(isGloves);
+    return gloves?[gloves]:[...sample];
   }
   if(n===guide?.carry)return [...guide.items];
   if(n===guide?.tank)return [...guide.tankItems];
@@ -106,10 +107,12 @@ function formationSteps(deck,hero,owned=[],rest=[]){
   const finalTank=bestTank(final);
   let kit=owned.concat(rest).slice(0,3);
   if(!kit.length)kit=formKit(deck,guide,hero);
-  else if(kit.includes('竊賊手套'))kit=['竊賊手套'];
+  else if(kit.some(isGloves))kit=[kit.find(isGloves)];
   else for(const n of [...formKit(deck,guide,hero),...GEAR[hero].kit]){
     if(kit.length===3)break;
-    if(n!=='竊賊手套'&&!kit.includes(n))kit.push(n);
+    // When no exact build exists, a radiant item fills its ordinary slot.
+    const base=SPECIAL_ITEMS[n]?.base||n;
+    if(!isGloves(n)&&!kit.some(k=>(SPECIAL_ITEMS[k]?.base||k)===base))kit.push(n);
   }
   const allBadges=kit.filter(n=>n.startsWith('@')).map(n=>n.slice(1));
   let last='';
@@ -164,7 +167,8 @@ function formAdvice(step,previous,owned,exact){
   if(units.includes('阿姆姆'))text.push('阿姆姆旁邊留空，讓他獨自扛傷。');
   if(units.includes('巴龍納什'))text.push('巴龍納什占 2 人口。');
   if(!text.length)text.push('讓前排先接戰，遠程輸出分邊站，避開範圍傷害。');
-  if(!exact&&owned.length&&owned[0]!=='竊賊手套')text.push('缺少符合條件的三件套，剩餘裝備依英雄攻略補齊。');
+  if(owned.some(isGloves))text.push(pairName(owned.find(isGloves))+'會占用三格，不需再給其他裝備。');
+  else if(!exact&&owned.length)text.push('缺少符合條件的三件套，其餘裝備按攻略建議搭配。');
   return text.join('');
 }
 
@@ -190,7 +194,8 @@ function formPicture(step,selected,mirrored,key){
 
 function formItem(n,item,full=false){
   const label=esc(pairName(item)),badge=item.startsWith('@');
-  return `<button class="foItem${full?' foNamed':''}" data-do="formRecipe" data-key="${esc(n+'|'+item)}" title="${label}" aria-label="${esc(n)}的${label}，查看${badge?'特性':'配方'}">${pairPic(item)}${full?`<span>${label}</span>`:''}</button>`;
+  const detail=badge?'特性':itemKind(item)==='item'?'配方':kindName(itemKind(item))+'用途';
+  return `<button class="foItem${full?' foNamed':''}" data-do="formRecipe" data-key="${esc(n+'|'+item)}" title="${label}" aria-label="${esc(n)}的${label}，查看${detail}">${pairPic(item)}${full?`<span>${label}</span>`:''}</button>`;
 }
 
 function formCoord(step,n,flip){
@@ -218,12 +223,12 @@ function formBody(state){
       ${formPicture(step,selected,flip,key)}
       <div class="foSelected"><div class="bar"><b>${selected} <small>${formCoord(step,selected,flip)}</small></b><button class="link" data-do="champ" data-key="${selected}">英雄詳情</button></div>
         <div class="foItems">${gear[selected].map(item=>formItem(selected,item,true)).join('')}</div>
-        <small>${selected===step.holder&&owned.length?'已帶入你選的裝備。':formPriority(step,selected)==='可空裝'?'不用優先做裝，有剩下的裝備再選。':''}點裝備看${gear[selected].some(i=>i.startsWith('@'))?'特性或':''}合成配方。</small>
+        <small>${selected===step.holder&&owned.length?'已帶入你選的裝備。':formPriority(step,selected)==='可空裝'?'不用優先做裝，有剩下的裝備再選。':''}點裝備看${gear[selected].some(i=>i.startsWith('@'))?'特性、':''}用途與配方。</small>
       </div>
     </div>
-    <div class="foRoster"><div class="bar"><b>裝備分配</b><small>先做上方核心裝</small></div>${list}</div></div>
+    <div class="foRoster"><div class="bar"><b>裝備分配</b><small>先給上方核心英雄</small></div>${list}</div></div>
     <p class="foAdvice">${icon('spark')}<span>${esc(formAdvice(step,previous,owned,exact))}</span></p>
-    <small class="foNotes">從上往下數排，從左往右數格。點棋子看裝備名稱，點道具看配方。各列是可選裝備，不必每人做滿三件。站位與換牌為攻略建議，配裝缺資料時沿用英雄攻略。</small>`;
+    <small class="foNotes">從上往下數排，從左往右數格。點棋子看裝備名稱，點道具看用途。每位英雄的裝備都可按需求取捨，神器和金裝無法用散件直接合成。站位與換牌為攻略建議，配裝缺資料時沿用英雄攻略。</small>`;
 }
 
 function formationBlock(key,deck,hero,owned=[],rest=[]){
@@ -254,7 +259,9 @@ function formRecipe(k){
   const [name,item]=k.split('|');
   if(!Object.hasOwn(who,name)||!pairKnown(item))return;
   if(item.startsWith('@')){traitDetail(item.slice(1));return}
-  pop(esc(name)+' · '+esc(pairName(item)),recipe(item,GEAR[name])+'<p class="note">此處為'+esc(name)+'持有這一件裝備的統計，其他兩格和陣容不限。</p>');
+  const choose=Object.hasOwn(SPECIAL_ITEMS,item)?ownedAction(item,'formOwned',k):'';
+  const note=isGloves(item)?'手套會占用三格，成績包含每回合隨機取得的裝備。':'此處為'+esc(name)+'持有這一件裝備的統計，其他兩格和陣容不限。';
+  pop(esc(name)+' · '+esc(pairName(item)),recipe(item,GEAR[name])+'<p class="note">'+note+'</p>'+choose);
 }
 
 Object.assign(actions,{
@@ -262,6 +269,10 @@ Object.assign(actions,{
   formFocus:k=>formChange(k,'formFocus'),
   formFlip:k=>formChange(k,'formFlip'),
   formRecipe,
+  formOwned(k){
+    const [name,item]=k.split('|');
+    if(Object.hasOwn(who,name)&&Object.hasOwn(SPECIAL_ITEMS,item))pairChoose([item],name);
+  },
   formJump(k){
     formChange('plan|'+k,'formLevel');
     $('#formation-plan')?.scrollIntoView({block:'start'});

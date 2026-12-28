@@ -86,7 +86,7 @@ function planMorde(deck,owned){
   const swap=keepGnar?'吶兒要留場，先留替補或用拆卸器，再把裝備轉給魔鬥凱薩。':'再賣吶兒，把裝備轉給魔鬥凱薩。';
   return {
     early:{units:['歐拉夫','吶兒','卡爾瑟斯','安妮'],holder:'吶兒',
-      text:`先開 3 殺五社，歐拉夫和安妮站前排。${gear}先給吶兒${!owned.includes('竊賊手套')&&!owned.includes('鬼索的狂暴之刃')&&owned.length<2?'，有鬼索也給他':''}。${slayer?'5 人口補卡蜜兒或維爾戈，開 2 殺戮者。':''}`},
+      text:`先開 3 殺五社，歐拉夫和安妮站前排。${gear}先給吶兒${!owned.some(item=>isGloves(item)||(SPECIAL_ITEMS[item]?.base||item)==='鬼索的狂暴之刃')&&owned.length<2?'，有鬼索也給他':''}。${slayer?'5 人口補卡蜜兒或維爾戈，開 2 殺戮者。':''}`},
     mid:{units:mid,holder:'吶兒',
       text:`6 人口上維爾戈、斯溫${slayer?'，卡蜜兒可以下場':''}。7～8 人口找到約瑞科就換下安妮。先留吶兒，上場的不同殺五社英雄合計 9 星就能解鎖魔鬥凱薩。`,
       hint:'歐拉夫、吶兒、卡爾瑟斯、維爾戈各 2 星，搭配 1 星約瑞科，正好 9 星。'},
@@ -155,7 +155,7 @@ function planStages(deck,hero,owned){
 
 function planSummary(row,hero){
   const changes=row.changes;
-  if(!changes.length)return '這套陣容包含'+esc(hero)+'。一般成裝不改變特性人數。';
+  if(!changes.length)return '這套陣容包含'+esc(hero)+'。本次沒有指定轉職徽章，特性依場上英雄計算。';
   return changes.map(t=>{
     const active=what[t.name].steps.filter(n=>n<=t.after).pop();
     const need=what[t.name].steps.find(n=>n>t.after);

@@ -14,13 +14,13 @@ function syncedData(s){
     if(!masterScope(record))continue;
     const {rows,at,patch}=record;
     if(!Object.hasOwn(GEAR,name)||patch!==board.patch||!Number.isFinite(at)||!Array.isArray(rows)||rows.length<3)continue;
-    if(!rows.every(r=>Array.isArray(r)&&r.length===4&&Object.hasOwn(RECIPES,r[0])&&asPct(r[1])&&asPct(r[2])&&r[1]>=r[2]&&Number.isSafeInteger(r[3])&&r[3]>0))continue;
+    if(!rows.every(r=>Array.isArray(r)&&r.length===4&&typeof r[0]==='string'&&itemDetails(r[0])&&asPct(r[1])&&asPct(r[2])&&r[1]>=r[2]&&Number.isSafeInteger(r[3])&&r[3]>0))continue;
     accepted[name]=record;
   }
   const builds={};
   for(const [name,rows] of Object.entries(s.builds||{})){
     if(!Object.hasOwn(GEAR,name)||!Array.isArray(rows)||!rows.length||rows.length>2)continue;
-    if(rows.every(b=>masterScope(b)&&Number.isFinite(b.at)&&b.observedDuring===board.patch&&Array.isArray(b.items)&&b.items.length===3&&b.items.every(n=>Object.hasOwn(RECIPES,n))&&asPct(b.win)&&asPct(b.top4)&&b.win<=b.top4&&Number.isSafeInteger(b.games)&&b.games>0))builds[name]=rows;
+    if(rows.every(b=>masterScope(b)&&Number.isFinite(b.at)&&b.observedDuring===board.patch&&Array.isArray(b.items)&&b.items.length===3&&b.items.every(n=>typeof n==='string'&&itemDetails(n)&&!isGloves(n))&&asPct(b.win)&&asPct(b.top4)&&b.win<=b.top4&&Number.isSafeInteger(b.games)&&b.games>0))builds[name]=rows;
   }
   return {...s,gear:accepted,builds};
 }
