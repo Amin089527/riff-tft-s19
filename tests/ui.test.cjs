@@ -524,6 +524,16 @@ function runTests(){
   actions.augToggle('盲盒');assert.deepEqual(augState.picks,[]);
   actions.augTier('p');actions.augToggle('殺戮者之環');
   assert.equal(augTrait(AUG_find('殺戮者之環')),'殺戮者');
+  // Returning from the same carry's gear picker must retain custom comparisons.
+  actions.augToggle('聖物抉擇');actions.augToggle('天賜聖典III');
+  const savedChoices=[...augState.picks];
+  assert.equal(savedChoices.length,3);
+  actions.augLoadout();
+  location.hash='#'+pairAddress([blade,wits],kaisa);renderPage();
+  actions.augGear();location.hash='#'+location.hash.replace(/^#/,'');renderPage();
+  assert.deepEqual(augState.picks,savedChoices);
+  assert.equal(augState.s,'4');assert.equal(augState.t,'p');
+  assert.deepEqual(augState.items,[blade,wits]);
   const deep=augParse('#augments?t=constructor&s=__proto__&a=飛昇&a=飛昇&a=盲盒II&a=天賜聖典II&a=攜帶型打鐵舖&h=%3Cscript%3E&i=foo&u=constructor');
   assert.equal(deep.s,'3');assert.equal(deep.t,'g');assert.equal(deep.picks.length,3);
   assert.deepEqual(deep.items,[]);assert.deepEqual(deep.units,[]);assert.equal(deep.hero,'');

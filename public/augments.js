@@ -51,9 +51,10 @@ function augParse(hash){
   const valid=units.every(Boolean)&&units.includes(hero)&&new Set(units).size===units.length&&slots(units)<=10;
   return {hero,items,units:valid?units:[],s,t,picks,kind:'全部',q:''};
 }
-function augExample(hero,items=[],units=[]){
-  const ref=hero==='魔鬥凱薩'?augSamples.morde:hero==='凱莎'?augSamples.kaisa:null;
-  return augAddress({...ref,hero,items,units});
+function augExample(hero,items=[],units){
+  const previous=hero&&hero===augState?.hero?augState:null;
+  const sample=hero==='魔鬥凱薩'?augSamples.morde:hero==='凱莎'?augSamples.kaisa:null;
+  return augAddress({...(previous||sample),hero,items,units:units??previous?.units??[]});
 }
 function augTrait(a){
   const base=a.name.replace(/之[冠環]$/,'');
