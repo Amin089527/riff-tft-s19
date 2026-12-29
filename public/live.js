@@ -82,7 +82,7 @@ async function readCurrent(){
     }else if(!networkState?.board&&s&&!s.board){networkState={error:s.error,lastCheck:s.lastCheck}}
     else throw Error('schema');
   }catch{networkState={...(networkState||{}),error:'offline',loading:false}}
-  finally{requesting=false;displaySync();actions.updatePairs?.()}
+  finally{requesting=false;displaySync();actions.updatePairs?.();actions.augRefresh?.()}
 }
 Object.assign(actions,{
   syncHeader:displaySync,

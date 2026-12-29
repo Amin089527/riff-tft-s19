@@ -479,9 +479,63 @@ function runTests(){
   verify(specialBoard);
   assert.ok(specialBoard.includes(wits)&&specialBoard.includes(gold));
   console.log('Checked 68 special items, Master+ samples, item categories, shared links and board transfers.');
+
+  // Stage/rarity eligibility and condition notes are authored guide data, never measured ranks.
+  assert.deepEqual([AUG_SILVER.length,AUG_GOLD.length,AUG_PRISM.length],[89,138,119]);
+  assert.equal(augPool.length,346);
+  for(const a of augPool){
+    assert.ok(a.name&&a.effect&&a.tip&&augKinds[a.kind]&&/^(2|3|4|23|34|234|24)$/.test(a.stages),a.name);
+    for(const stage of a.stages){
+      assert.equal(augList(stage,a.tier).filter(row=>row.name===a.name).length,1,a.name);
+      const result=augParse('#'+augAddress({s:stage,t:a.tier,picks:[a.name]}));
+      assert.deepEqual(result.picks,[a.name]);
+      verify(augCard(a,result,0));
+    }
+  }
+  for(const v of Object.values(augSamples)){
+    location.hash='#'+augAddress(v);renderPage();
+    assert.equal(view,'augments');
+    assert.deepEqual(augState.picks,v.picks);
+    assert.deepEqual(augState.items,v.items);
+    assert.equal(augState.hero,v.hero);
+    verify(main.innerHTML);verify($('#augList').innerHTML);
+    assert.match(main.innerHTML,/大師以上增幅勝率暫無可核實樣本/);
+    assert.doesNotMatch(main.innerHTML,/增幅勝率\s*[\d.]+%/);
+  }
+  location.hash='#'+augAddress(augSamples.morde);renderPage();
+  assert.ok(main.innerHTML.includes('溢補')&&main.innerHTML.includes('殺戮轉已占一格'));
+  actions.augItem('artifact');
+  assert.deepEqual(pairState.choosing.items,['@殺戮者']);
+  assert.equal(pairState.choosing.hero,hero);
+  assert.equal(pairState.pick,1);assert.equal(pairState.kind,'artifact');
+  actions.pairPick(wits);
+  assert.equal(location.hash.replace(/^#/,''),pairAddress([slayer,wits],hero));
+  location.hash='#'+augAddress(augSamples.kaisa);renderPage();
+  assert.match(main.innerHTML,/鬼索加快凱莎普攻/);
+  assert.ok(augMatches(AUG_find('驚豔全場 機率百分百'),'驚豔全場機率'));
+  function AUG_find(n){return augPool.find(a=>a.name===n)}
+  assert.ok(augMatches(AUG_find('天賜聖典II'),'天賜聖典2'));
+  actions.augToggle('飛昇');assert.equal(augState.picks.length,3);actions.augReplace('0');
+  assert.equal(augState.picks[0],'飛昇');assert.equal(augState.picks.length,3);
+  actions.augRemove('飛昇');assert.equal(augState.picks.length,2);
+  actions.augTier('s');assert.equal(augState.picks.length,0);
+  actions.augToggle('盲盒');actions.augStage('4');assert.deepEqual(augState.picks,[]);
+  actions.augToggle('盲盒');assert.ok(main.innerHTML.includes('14'));
+  actions.augToggle('盲盒');assert.deepEqual(augState.picks,[]);
+  actions.augTier('p');actions.augToggle('殺戮者之環');
+  assert.equal(augTrait(AUG_find('殺戮者之環')),'殺戮者');
+  const deep=augParse('#augments?t=constructor&s=__proto__&a=飛昇&a=飛昇&a=盲盒II&a=天賜聖典II&a=攜帶型打鐵舖&h=%3Cscript%3E&i=foo&u=constructor');
+  assert.equal(deep.s,'3');assert.equal(deep.t,'g');assert.equal(deep.picks.length,3);
+  assert.deepEqual(deep.items,[]);assert.deepEqual(deep.units,[]);assert.equal(deep.hero,'');
+  formationBlock('guide',dance,hero,[slayer],[wits,gold]);
+  actions.augDeck('guide');location.hash='#'+location.hash.replace(/^#/,'');renderPage();
+  assert.deepEqual(augState.units,dance.units);assert.deepEqual(augState.items,[slayer]);
+  assert.equal(augState.hero,hero);
+  assert.ok(!main.innerHTML.includes('陣容吃雞率'));
+  console.log('Checked 346 stage-aware augments, guide-only comparisons, context, links and swaps.');
   console.log('All checks passed',Object.keys(TRAIT_ART).length,Object.keys(ITEM_ART).length)
 }
-const scripts=['roster','meta','special','solver','app','live','pairs','plans','formation'].map(readJS).join('\n');
+const scripts=['roster','meta','special','solver','app','live','pairs','plans','formation','aug-silver','aug-gold','aug-prism','augments'].map(readJS).join('\n');
 vm.runInNewContext(scripts+'\n;('+runTests.toString()+')()',{
   URLSearchParams,
   console,verify,assert,setInterval(){},fetch:async()=>Response.json({}),AbortSignal,Response,document:{querySelector:mock,addEventListener(){}},window:{scrollTo(){},addEventListener(){}},location:{hash:''},history:{replaceState(){}},setTimeout:f=>f(),clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},performance

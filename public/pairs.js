@@ -91,9 +91,9 @@ function pairChooser(){
     return '<button class="pairOption" data-do="pairPick" data-key="'+esc(n)+'" aria-pressed="'+(n===items[p.pick])+'" '+(why?'disabled':'')+'>'+pairPic(n)+'<span>'+esc(pairName(n))+(why?'<small>'+why+'</small>':'')+'</span></button>';
   }).join('')||'<p class="note">找不到符合的項目，試試另一個分類。</p>';
 }
-function pairOpen(i,freshHero='',kind=''){
+function pairOpen(i,freshHero='',kind='',initial=null){
   // Keep the picker separate from the current results. Cancelling must not change the query.
-  const p=pairState,hero=freshHero||pairLocked(),items=freshHero?[]:p.owned;
+  const p=pairState,hero=freshHero||pairLocked(),items=initial??(freshHero?[]:p.owned);
   p.choosing={hero,items};p.pick=i;p.kind=kind||itemKind(items[i]);p.q='';
   const header=hero?'<div class="pairPicking">'+portrait(hero)+'<div><b>'+esc(hero)+'</b><small>'+(i?'已持有'+esc(pairName(items[0]))+'，再選一件查最後一格':'選一件你有的裝備，查剩下兩格')+'</small></div></div>':'';
   pop(i?'選擇第二件裝備':'選擇手上的裝備',header+'<div id="pairPickTabs"></div>'+search('pairQ','搜尋裝備或特性')+'<div id="pairPickList"></div>');
@@ -137,6 +137,7 @@ function showPairs(){
     pairSlot(p.owned[0],0)+pairSlot(p.owned[1],1):
     btn('heroEmblem','選轉職徽章','shield','primary',hero)+btn('heroItem','選一般成裝','sword','',hero)+btn('heroArtifact','選神器','spark','',hero)+btn('heroRadiant','選金裝','crown','',hero))+
     '<div class="pairShort"><small>快速查單件</small><div>'+shortcuts.map(n=>'<button data-do="pairQuick" data-key="'+esc(n)+'" aria-pressed="'+(p.owned.length===1&&p.owned[0]===n)+'">'+pairPic(n)+esc(pairName(n))+'</button>').join('')+'</div></div>'+
+    (hero?btn('augGear','帶入配裝比較增幅','diamond','augLink'):'')+
     '<div class="pairHelp">'+p.owned.map(n=>n.startsWith('@')?'<b>'+esc(pairName(n))+'</b><p>'+esc(what[n.slice(1)].desc)+'</p>':'<b>'+esc(gearLabel(n))+'</b><p>'+(SPECIAL_ITEMS[n]?'<span class="specialTag">'+kindName(itemKind(n))+'</span> '+esc(SPECIAL_ITEMS[n].effect):RECIPES[n].parts.map(gearLabel).join(' ＋ '))+'</p>').join('')+'</div></aside>'+
     '<section id="pairResults" aria-live="polite"></section></div>';
   drawPairs();

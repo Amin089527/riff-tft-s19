@@ -216,7 +216,7 @@ function formBody(state){
     <span class="foRole${n===step.holder?' foMain':n===step.tank?' shield':''}">${formPriority(step,n)}</span>
     <div class="foItems">${gear[n].map(item=>formItem(n,item)).join('')}</div></div>`).join('');
   const stages=steps.map(s=>`<button data-do="formLevel" data-key="${key}|${s.level}" aria-label="${s.level} 人口${s.level===cap?' 成形':s.level>cap?' 延伸試擺':''}" aria-pressed="${s.level===level}" class="${s.level>cap?'foExtra':s.level===cap?'foCap':''}">${s.level}</button>`).join('');
-  return `<div class="bar foHeading"><h3>${icon('grid')} 站位與配裝</h3><button class="foFlip" data-do="formFlip" data-key="${key}" aria-pressed="${flip}">${icon('swap')} 左右換邊</button></div>
+  return `<div class="bar foHeading"><h3>${icon('grid')} 站位與配裝</h3><div class="augFoTools">${btn('augDeck','比較增幅','diamond','',key)}<button class="foFlip" data-do="formFlip" data-key="${key}" aria-pressed="${flip}">${icon('swap')} 左右換邊</button></div></div>
     <div class="foLevels" aria-label="選擇人口"><small>人口</small>${stages}</div>
     <div class="foChange" aria-live="polite"><b>${level} 人口 · ${phase}</b>${drop.length?`<span class="foDrop">換下 ${names(drop)}</span>`:''}${add.length?`<span>上場 ${names(add)}</span>`:''}</div>
     <div class="foColumns"><div class="foLeft">
@@ -235,7 +235,7 @@ function formationBlock(key,deck,hero,owned=[],rest=[]){
   if(!deck.units.includes(hero))hero=deck.units.find(n=>!who[n].role.endsWith('坦克'))||deck.units[0];
   const id=[hero,...deck.units].join('|'),prev=formationStore[key];
   const same=prev?.id===id;
-  const state={id,key,owned,exact:owned.length+rest.length===3,steps:formationSteps(deck,hero,owned,rest),
+  const state={id,key,owned,deck,hero,exact:owned.length+rest.length===3,steps:formationSteps(deck,hero,owned,rest),
     level:same?prev.level:slots(deck.units),flip:same&&prev.flip,selected:same?prev.selected:''};
   formationStore[key]=state;
   return `<section class="foBox" id="formation-${key}" aria-label="${esc(deck.name)}站位與裝備">${formBody(state)}</section>`;

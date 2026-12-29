@@ -56,7 +56,7 @@ function toast(message){
   clearTimeout(timer);$('#toast').textContent=message;$('#toast').classList.add('show');
   timer=setTimeout(()=>$('#toast').classList.remove('show'),2300);
 }
-const views = {comps:['陣容攻略','layers'],gear:['配裝查詢','shield'],ladder:['特性階梯','calc'],pivot:['轉陣助手','swap'],champions:['英雄圖鑑','sword'],traits:['特性圖鑑','hex']};
+const views = {comps:['陣容攻略','layers'],gear:['配裝查詢','shield'],augments:['增幅比較','diamond'],ladder:['特性階梯','calc'],pivot:['轉陣助手','swap'],champions:['英雄圖鑑','sword'],traits:['特性圖鑑','hex']};
 const search = (id,text,value='')=>`<label class="search">${icon('find')}<input type="search" id="${id}" aria-label="${text}" placeholder="${text}" autocomplete="off" value="${esc(value)}"></label>`;
 const tabs = (action,list,value)=>`<div class="tabs">${list.map(([key,title])=>`<button data-do="${action}" data-key="${key}" aria-pressed="${key===value}" class="${key===value?'on':''}">${title}</button>`).join('')}</div>`;
 const empty = (text,action='clearFilter',label='清除篩選')=>`<div class="empty">${icon('tray')}<p>${text}</p>${action?btn(action,label):''}</div>`;
@@ -108,6 +108,7 @@ function renderPage(){
   $('.quick [data-do="saves"]').innerHTML=icon('save')+'<span>我的收藏</span>';
   if(view==='comps')compsPage();
   else if(view==='gear')actions.gearPage?.();
+  else if(view==='augments')actions.augPage?.();
   else if(view==='ladder')ladderPage();
   else if(view==='pivot')pivotPage();
   else {bookQ='';bookLocked=false;bookFilter='全部';bookTrait='';bookPage()}
@@ -471,6 +472,7 @@ function champion(n,focus){
       ${btn('heroItem','選一般成裝','sword','',n)}
       ${btn('heroArtifact','選神器','spark','',n)}
       ${btn('heroRadiant','選金裝','crown','',n)}
+      ${btn('augHero','比較增幅','diamond','',n)}
     </section>
     <div id="gearPanel">${gearBody()}</div>`);
 }
